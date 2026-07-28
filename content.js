@@ -7,6 +7,7 @@
   let state = {
     enabled: true,
     hideMode: 'hide',
+    selectedPlaylistIds: ['WL'],
     hiddenIdsSet: new Set(),
     hiddenMap: {}
   };
@@ -38,9 +39,10 @@
 
   async function loadSettings() {
     try {
-      const data = await chrome.storage.local.get(['enabled', 'hideMode', 'hiddenVideoIds', 'hiddenVideoMap']);
+      const data = await chrome.storage.local.get(['enabled', 'hideMode', 'selectedPlaylistIds', 'hiddenVideoIds', 'hiddenVideoMap']);
       state.enabled = data.enabled !== undefined ? data.enabled : true;
       state.hideMode = data.hideMode || 'hide';
+      state.selectedPlaylistIds = data.selectedPlaylistIds !== undefined ? data.selectedPlaylistIds : ['WL'];
       state.hiddenIdsSet = new Set(data.hiddenVideoIds || []);
       state.hiddenMap = data.hiddenVideoMap || {};
     } catch (err) {
@@ -204,6 +206,9 @@
       if (!target || !(target instanceof Element)) return;
 
       if (!isWatchLaterElement(target)) return;
+
+      // Skip instant Watch Later addition if Watch Later is turned off in settings
+      if (!state.selectedPlaylistIds || !state.selectedPlaylistIds.includes('WL')) return;
 
       // Try to get video ID from closest video card or current watch URL
       const card = target.closest('ytd-rich-item-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-video-renderer, ytd-playlist-video-renderer');

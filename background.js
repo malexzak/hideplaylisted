@@ -103,7 +103,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 async function handleWatchLaterAdded(videoId) {
   if (videoId && typeof videoId === 'string') {
     try {
-      const data = await chrome.storage.local.get(['hiddenVideoIds', 'hiddenVideoMap']);
+      const data = await chrome.storage.local.get(['selectedPlaylistIds', 'hiddenVideoIds', 'hiddenVideoMap']);
+      const selectedIds = data.selectedPlaylistIds !== undefined ? data.selectedPlaylistIds : ['WL'];
+
+      if (!selectedIds.includes('WL')) {
+        console.log('[YouTube Playlist Hider] Watch Later is turned off in settings. Skipping instant addition.');
+        return;
+      }
+
       const hiddenIds = new Set(data.hiddenVideoIds || []);
       const hiddenMap = data.hiddenVideoMap || {};
 
@@ -134,7 +141,7 @@ async function syncPlaylists() {
   
   try {
     const data = await chrome.storage.local.get(['selectedPlaylistIds', 'availablePlaylists']);
-    const selectedIds = data.selectedPlaylistIds || ['WL'];
+    const selectedIds = data.selectedPlaylistIds !== undefined ? data.selectedPlaylistIds : ['WL'];
     
     // Also refresh available playlists list
     const freshPlaylists = await fetchUserPlaylists();

@@ -144,7 +144,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Render Playlists
     const rawPlaylists = data.availablePlaylists || [{ id: 'WL', title: 'Watch Later' }];
     const playlists = filterValidPlaylists(rawPlaylists);
-    const selectedIds = data.selectedPlaylistIds || ['WL'];
+    const selectedIds = data.selectedPlaylistIds !== undefined ? data.selectedPlaylistIds : ['WL'];
     renderPlaylists(playlists, selectedIds);
   }
 
@@ -175,12 +175,6 @@ document.addEventListener('DOMContentLoaded', async () => {
           playlistListEl.querySelectorAll('input[type="checkbox"]:checked')
         ).map(cb => cb.value);
 
-        // Ensure Watch Later or at least one is selected if empty
-        if (newSelected.length === 0) {
-          checkbox.checked = true;
-          return;
-        }
-
         await chrome.runtime.sendMessage({
           action: 'UPDATE_SETTINGS',
           settings: { selectedPlaylistIds: newSelected }
@@ -202,7 +196,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   async function getSelectedPlaylistIds() {
     const data = await chrome.storage.local.get(['selectedPlaylistIds']);
-    return data.selectedPlaylistIds || ['WL'];
+    return data.selectedPlaylistIds !== undefined ? data.selectedPlaylistIds : ['WL'];
   }
 
   function updateStatusUI(status) {
