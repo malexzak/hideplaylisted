@@ -7,6 +7,24 @@
   display: none !important;
 }
 
+/* YouTube Rich Grid layout reflow: remove empty row gaps when items are hidden */
+ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer {
+  display: flex !important;
+  flex-wrap: wrap !important;
+}
+
+ytd-rich-grid-row,
+ytd-rich-grid-row > #contents {
+  display: contents !important;
+}
+
+ytd-rich-section-renderer,
+ytd-continuation-item-renderer,
+ytd-ghost-grid-renderer {
+  width: 100% !important;
+}
+
+
 /* Dim Mode: Visually obscure thumbnail and show info banner */
 .hp-dimmed {
   opacity: 0.35 !important;

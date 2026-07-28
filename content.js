@@ -101,6 +101,24 @@
     for (const card of cards) {
       processVideoCard(card);
     }
+
+    triggerInfiniteScrollIfNeeded();
+  }
+
+  /**
+   * Triggers YouTube infinite scroll if hiding videos leaves too few items in the viewport
+   */
+  function triggerInfiniteScrollIfNeeded() {
+    if (!state.enabled || state.hideMode !== 'hide') return;
+
+    const continuation = document.querySelector('ytd-continuation-item-renderer');
+    if (!continuation) return;
+
+    const rect = continuation.getBoundingClientRect();
+    if (rect.top <= window.innerHeight + 1200) {
+      window.dispatchEvent(new Event('scroll'));
+      document.dispatchEvent(new Event('scroll'));
+    }
   }
 
   function processVideoCard(card) {
