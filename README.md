@@ -2,6 +2,8 @@
 
 A browser extension for Chrome, Firefox, and Chromium-based browsers that hides YouTube homepage video recommendations if they are already in your Watch Later list or selected custom playlists.
 
+![Playlist Hider Popup](assets/screenshot.png)
+
 ## Features
 
 - **Automatic homepage filtering**: Hides or dims recommendation cards for videos present in your playlists.
