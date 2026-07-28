@@ -25,6 +25,8 @@ A browser extension for Chrome, Firefox, and Chromium-based browsers that hides 
 2. Click **Load Temporary Add-on...**.
 3. Select `manifest.firefox.json` (or copy `manifest.firefox.json` to `manifest.json`).
 
+We are currently awaiting approval by the Mozilla Add-ons team to publish this extension on the Firefox Add-ons website.
+
 ## Usage
 
 1. Click the extension icon in your browser toolbar to open the settings popup.
@@ -32,23 +34,6 @@ A browser extension for Chrome, Firefox, and Chromium-based browsers that hides 
 3. Click **Sync Now** to fetch your playlist items immediately.
 4. Refresh or browse [YouTube](https://www.youtube.com/)—videos in your active playlists will be hidden or dimmed automatically as you scroll.
 
-## Project Structure
-
-```
-.
-├── manifest.json            # Manifest V3 configuration for Chromium
-├── manifest.firefox.json    # Manifest V3 variant for Firefox
-├── background.js            # Background worker (playlist fetcher & sync manager)
-├── content.js               # Content script (DOM observer & video filter)
-├── content.css              # Styles for hidden and dimmed video cards
-├── popup/
-│   ├── popup.html           # Settings popup UI
-│   ├── popup.js             # UI controls & state handler
-│   └── popup.css            # Popup styling
-├── icons/                   # Extension icons
-└── .gitignore               # Git ignore rules
-```
-
 ## License
 
-MIT
+This project is licensed under the MIT license.
