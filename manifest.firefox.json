@@ -5,8 +5,13 @@
   "description": "Hides YouTube homepage recommendation cards if they are in your Watch Later or selected playlists.",
   "browser_specific_settings": {
     "gecko": {
-      "id": "yt-playlist-hider@extension.local",
-      "strict_min_version": "109.0"
+      "id": "yt-playlist-hider@malexzak.github.io",
+      "strict_min_version": "109.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
     }
   },
   "permissions": [
@@ -18,7 +23,9 @@
     "https://www.youtube.com/*"
   ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": [
+      "background.js"
+    ]
   },
   "content_scripts": [
     {

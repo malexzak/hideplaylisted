@@ -158,7 +158,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function renderPlaylists(playlists, selectedIds) {
-    playlistListEl.innerHTML = '';
+    playlistListEl.textContent = '';
     const selectedSet = new Set(selectedIds);
 
     playlists.forEach(pl => {
