@@ -1,0 +1,42 @@
+/**
+ * YouTube Playlist Video Hider - Content Styles
+ */
+
+/* Hide Mode: Completely hide video recommendation cards */
+.hp-hidden {
+  display: none !important;
+}
+
+/* Dim Mode: Visually obscure thumbnail and show info banner */
+.hp-dimmed {
+  opacity: 0.35 !important;
+  filter: grayscale(80%) blur(1px) !important;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+  position: relative;
+}
+
+.hp-dimmed:hover {
+  opacity: 0.9 !important;
+  filter: none !important;
+}
+
+/* Tooltip Badge for Dimmed Items */
+.hp-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(230, 33, 23, 0.92);
+  color: #ffffff;
+  font-family: Roboto, Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 4px;
+  z-index: 100;
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  letter-spacing: 0.3px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

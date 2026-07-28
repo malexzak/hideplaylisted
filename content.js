@@ -1,0 +1,176 @@
+/**
+ * YouTube Playlist Video Hider - Content Script
+ * Scans YouTube homepage / grid video items and hides those present in user's selected playlists.
+ */
+
+(function () {
+  let state = {
+    enabled: true,
+    hideMode: 'hide',
+    hiddenIdsSet: new Set(),
+    hiddenMap: {}
+  };
+
+  let isScheduled = false;
+
+  // Load state from local storage and start observing DOM
+  init();
+
+  async function init() {
+    await loadSettings();
+
+    // Listen for live storage updates (e.g. background sync completes or user changes popup options)
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === 'local') {
+        loadSettings().then(scanAndFilterPage);
+      }
+    });
+
+    // Start DOM Mutation Observer
+    observeDOM();
+
+    // Initial DOM scan
+    scanAndFilterPage();
+  }
+
+  async function loadSettings() {
+    try {
+      const data = await chrome.storage.local.get(['enabled', 'hideMode', 'hiddenVideoIds', 'hiddenVideoMap']);
+      state.enabled = data.enabled !== undefined ? data.enabled : true;
+      state.hideMode = data.hideMode || 'hide';
+      state.hiddenIdsSet = new Set(data.hiddenVideoIds || []);
+      state.hiddenMap = data.hiddenVideoMap || {};
+    } catch (err) {
+      console.error('[YouTube Playlist Hider] Content script failed to load settings:', err);
+    }
+  }
+
+  function scheduleScan() {
+    if (isScheduled) return;
+    isScheduled = true;
+    requestAnimationFrame(() => {
+      scanAndFilterPage();
+      isScheduled = false;
+    });
+  }
+
+  function observeDOM() {
+    const observer = new MutationObserver((mutations) => {
+      let shouldScan = false;
+      for (const m of mutations) {
+        if (m.addedNodes.length > 0) {
+          shouldScan = true;
+          break;
+        }
+      }
+      if (shouldScan) {
+        scheduleScan();
+      }
+    });
+
+    // Observe body for changes (handles SPA navigation & infinite scroll)
+    const targetNode = document.body || document.documentElement;
+    if (targetNode) {
+      observer.observe(targetNode, { childList: true, subtree: true });
+    }
+  }
+
+  /**
+   * Scans all video elements on the YouTube page and applies hiding logic
+   */
+  function scanAndFilterPage() {
+    if (!state.enabled || state.hiddenIdsSet.size === 0) {
+      // Clean up previously hidden elements if extension disabled or set is empty
+      unhideAll();
+      return;
+    }
+
+    // Select video cards on homepage & grid views
+    const videoSelectors = [
+      'ytd-rich-item-renderer',
+      'ytd-compact-video-renderer',
+      'ytd-grid-video-renderer',
+      'ytd-video-renderer'
+    ];
+
+    const cards = document.querySelectorAll(videoSelectors.join(', '));
+
+    for (const card of cards) {
+      processVideoCard(card);
+    }
+  }
+
+  function processVideoCard(card) {
+    const videoId = extractVideoId(card);
+    if (!videoId) return;
+
+    const isMatch = state.hiddenIdsSet.has(videoId);
+
+    if (isMatch) {
+      const matchInfo = state.hiddenMap[videoId];
+      const playlistName = matchInfo ? matchInfo.playlistTitle : 'Watch Later';
+
+      if (state.hideMode === 'hide') {
+        card.classList.add('hp-hidden');
+        card.classList.remove('hp-dimmed');
+        removeBadge(card);
+      } else {
+        card.classList.remove('hp-hidden');
+        card.classList.add('hp-dimmed');
+        addBadge(card, playlistName);
+      }
+      card.setAttribute('data-hp-filtered', 'true');
+    } else {
+      if (card.hasAttribute('data-hp-filtered')) {
+        card.classList.remove('hp-hidden', 'hp-dimmed');
+        card.removeAttribute('data-hp-filtered');
+        removeBadge(card);
+      }
+    }
+  }
+
+  function extractVideoId(card) {
+    // Check main link anchors
+    const anchor = card.querySelector('a#thumbnail[href*="v="], a#video-title-link[href*="v="], a.ytd-thumbnail[href*="v="], a[href*="/watch?v="]');
+    if (!anchor) return null;
+
+    const href = anchor.getAttribute('href');
+    if (!href) return null;
+
+    const match = href.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+    return match ? match[1] : null;
+  }
+
+  function addBadge(card, playlistName) {
+    if (card.querySelector('.hp-badge')) return;
+    const badge = document.createElement('div');
+    badge.className = 'hp-badge';
+    badge.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><line x1="1" y1="1" x2="23" y2="23"/></svg> In ${escapeHTML(playlistName)}`;
+    
+    // Position relative on container if needed
+    if (window.getComputedStyle(card).position === 'static') {
+      card.style.position = 'relative';
+    }
+    card.appendChild(badge);
+  }
+
+  function removeBadge(card) {
+    const badge = card.querySelector('.hp-badge');
+    if (badge) badge.remove();
+  }
+
+  function unhideAll() {
+    const hiddenCards = document.querySelectorAll('[data-hp-filtered]');
+    for (const card of hiddenCards) {
+      card.classList.remove('hp-hidden', 'hp-dimmed');
+      card.removeAttribute('data-hp-filtered');
+      removeBadge(card);
+    }
+  }
+
+  function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, (m) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[m]);
+  }
+})();
