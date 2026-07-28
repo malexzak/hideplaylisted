@@ -166,7 +166,7 @@
     if (card.querySelector('.hp-badge')) return;
     const badge = document.createElement('div');
     badge.className = 'hp-badge';
-    badge.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><line x1="1" y1="1" x2="23" y2="23"/></svg> In ${escapeHTML(playlistName)}`;
+    badge.innerHTML = `<span class="hp-badge-dot"></span> In ${escapeHTML(playlistName)}`;
     
     // Position relative on container if needed
     if (window.getComputedStyle(card).position === 'static') {
