@@ -1,68 +1,54 @@
-# YouTube Playlist Video Hider Extension
+# YouTube Playlist Hider
 
-A lightweight, privacy-first browser extension for **Firefox** and **Chromium-based browsers** (Chrome, Edge, Brave, Opera) that automatically hides YouTube homepage recommendation cards if they exist in your **Watch Later** playlist or any user-selected playlists.
-
-![Icon](icons/icon48.png)
+A browser extension for Chrome, Firefox, and Chromium-based browsers that hides YouTube homepage video recommendations if they are already in your Watch Later list or selected custom playlists.
 
 ## Features
 
-- 🛑 **Automatic Homepage Filtering**: Hides video recommendations on `https://www.youtube.com/` if they are in your Watch Later playlist.
-- 📋 **Custom Playlist Support**: Select any of your saved or custom YouTube playlists to filter homepage recommendations.
-- ⚡ **Real-Time Dynamic DOM Observer**: Uses `MutationObserver` to filter newly loaded items instantly as you scroll through YouTube infinite feed.
-- 🔒 **Privacy-First (No API Keys Needed)**: Operates 100% locally by reading your playlists using your existing YouTube web session cookies. No OAuth, API keys, or external servers involved.
-- 🎨 **Flexible Hiding Modes**: Choose between **Hide Completely** (removes video cards from layout) or **Dim & Blur** (adds a sleek "In Watch Later" badge).
-- 🔄 **Auto-Sync & Manual Sync**: Configurable periodic background sync (15m, 30m, 1h) or instant manual sync.
+- **Automatic homepage filtering**: Hides or dims recommendation cards for videos present in your playlists.
+- **Custom playlist support**: Choose which of your saved playlists to filter by directly from the extension menu.
+- **Real-time & background sync**: Captures "Watch Later" additions instantly while browsing YouTube, with configurable periodic background sync.
+- **Flexible display options**: Toggle between hiding matching video cards completely or dimming them with an indicator badge.
+- **Zero setup**: Operates client-side using your active YouTube web session—no OAuth credentials or API keys needed.
 
----
+## Installation
 
-## Installation Guide
+### Chrome & Chromium Browsers (Brave, Edge, Opera)
 
-### Chromium Browsers (Google Chrome, Brave, Microsoft Edge, Opera)
-
-1. Clone or download this repository folder to your computer.
-2. Open your browser and navigate to `chrome://extensions/` (or `edge://extensions/` / `brave://extensions/`).
-3. Toggle **Developer mode** in the top right corner.
-4. Click **Load unpacked**.
-5. Select the project directory (`hideplaylisted`).
-6. Pin the extension icon to your toolbar for quick access!
-
----
+1. Clone or download this repository.
+2. Navigate to `chrome://extensions/` in your browser.
+3. Enable **Developer mode** using the toggle in the top-right corner.
+4. Click **Load unpacked** and select the `hideplaylisted` directory.
 
 ### Firefox
 
-1. Open Firefox and navigate to `about:debugging#/runtime/this-firefox`.
+1. Open Firefox and go to `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on...**.
-3. Select `manifest.firefox.json` (or rename `manifest.firefox.json` to `manifest.json` inside the project folder).
-4. The extension is now loaded and active!
+3. Select `manifest.firefox.json` (or copy `manifest.firefox.json` to `manifest.json`).
 
----
+## Usage
 
-## How to Use
-
-1. Click the **Playlist Hider** icon in your browser extension toolbar.
-2. Ensure **Watch Later** is checked under **Active Playlists** (or click the refresh icon to detect your custom playlists).
-3. Click **Sync Now** to fetch your playlist video IDs immediately.
-4. Visit or refresh [YouTube](https://www.youtube.com/) — videos from your Watch Later playlist will automatically disappear from your homepage!
-
----
+1. Click the extension icon in your browser toolbar to open the settings popup.
+2. Select the playlists you want to filter (Watch Later is enabled by default).
+3. Click **Sync Now** to fetch your playlist items immediately.
+4. Refresh or browse [YouTube](https://www.youtube.com/)—videos in your active playlists will be hidden or dimmed automatically as you scroll.
 
 ## Project Structure
 
 ```
-hideplaylisted/
-├── manifest.json            # Manifest V3 for Chrome/Brave/Edge
+.
+├── manifest.json            # Manifest V3 configuration for Chromium
 ├── manifest.firefox.json    # Manifest V3 variant for Firefox
-├── background.js            # Background service worker (playlist fetcher & sync manager)
-├── content.js               # Content script (YouTube DOM observer & video filter)
-├── content.css              # Styling rules for hidden and dimmed cards
+├── background.js            # Background worker (playlist fetcher & sync manager)
+├── content.js               # Content script (DOM observer & video filter)
+├── content.css              # Styles for hidden and dimmed video cards
 ├── popup/
-│   ├── popup.html           # Dark-theme popup dashboard
-│   ├── popup.js             # UI controller & settings state sync
-│   └── popup.css            # Modern glassmorphism UI styles
-├── icons/                   # Extension SVG & PNG icons (16px, 48px, 128px)
-└── README.md                # Documentation & installation guide
+│   ├── popup.html           # Settings popup UI
+│   ├── popup.js             # UI controls & state handler
+│   └── popup.css            # Popup styling
+├── icons/                   # Extension icons
+└── .gitignore               # Git ignore rules
 ```
 
 ## License
 
-MIT License. Free and open source!
+MIT
