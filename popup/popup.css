@@ -404,7 +404,7 @@ input:checked + .slider:before {
   transform: scale(0.98);
 }
 
-.sync-icon.spinning {
+.spinning, .spinning svg, .sync-icon.spinning {
   animation: spin 1s linear infinite;
 }
 

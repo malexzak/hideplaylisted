@@ -39,14 +39,24 @@ document.addEventListener('DOMContentLoaded', async () => {
   // Refresh Playlists Button
   refreshPlaylistsBtn.addEventListener('click', async () => {
     refreshPlaylistsBtn.classList.add('spinning');
+    statusText.textContent = 'Discovering playlists...';
     try {
       const response = await chrome.runtime.sendMessage({ action: 'FETCH_AVAILABLE_PLAYLISTS' });
       if (response && response.playlists) {
-        await chrome.storage.local.set({ availablePlaylists: response.playlists });
-        renderPlaylists(response.playlists, await getSelectedPlaylistIds());
+        const validPlaylists = filterValidPlaylists(response.playlists);
+        await chrome.storage.local.set({ availablePlaylists: validPlaylists });
+        const selectedIds = await getSelectedPlaylistIds();
+        renderPlaylists(validPlaylists, selectedIds);
+
+        const count = validPlaylists.length;
+        statusText.textContent = `Found ${count} playlist${count === 1 ? '' : 's'}`;
+
+        // Automatically sync videos for checked playlists
+        chrome.runtime.sendMessage({ action: 'SYNC_NOW' });
       }
     } catch (e) {
       console.error('[Popup] Error refreshing playlists:', e);
+      statusText.textContent = 'Failed to refresh playlists';
     } finally {
       refreshPlaylistsBtn.classList.remove('spinning');
     }
@@ -132,9 +142,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     // Render Playlists
-    const playlists = data.availablePlaylists || [{ id: 'WL', title: 'Watch Later' }];
+    const rawPlaylists = data.availablePlaylists || [{ id: 'WL', title: 'Watch Later' }];
+    const playlists = filterValidPlaylists(rawPlaylists);
     const selectedIds = data.selectedPlaylistIds || ['WL'];
     renderPlaylists(playlists, selectedIds);
+  }
+
+  function filterValidPlaylists(list) {
+    if (!Array.isArray(list)) return [{ id: 'WL', title: 'Watch Later' }];
+    return list.filter(p => {
+      if (!p || !p.id) return false;
+      if (p.id === 'WL') return true;
+      return p.id.startsWith('PL') || p.id.startsWith('LL') || p.id.startsWith('FL') || p.id.startsWith('LM') || p.id.startsWith('UU');
+    });
   }
 
   function renderPlaylists(playlists, selectedIds) {

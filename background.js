@@ -195,41 +195,80 @@ async function updateStatus(state, message) {
 }
 
 /**
- * Fetch YouTube user playlists from /feed/playlists page
+ * Fetch YouTube user playlists from multiple sources:
+ * 1. Network fetch of /feed/playlists, /feed/library, and /you pages
+ * 2. Active YouTube tabs DOM & window objects
  */
 async function fetchUserPlaylists() {
-  const playlists = [{ id: 'WL', title: 'Watch Later' }];
-  
-  try {
-    const response = await fetch('https://www.youtube.com/feed/playlists', {
-      credentials: 'include',
-      headers: { 'Accept-Language': 'en-US,en;q=0.9' }
-    });
-    
-    if (!response.ok) return playlists;
-    
-    const html = await response.text();
-    const ytInitialData = parseYtInitialData(html);
-    
-    if (!ytInitialData) return playlists;
-    
-    // Extract playlist items from HTML / JSON structure
-    const items = extractPlaylistsFromInitialData(ytInitialData);
-    
-    // Combine Watch Later + User created playlists (deduplicate)
-    const existingIds = new Set(['WL']);
-    for (const item of items) {
-      if (item.id && !existingIds.has(item.id)) {
-        existingIds.add(item.id);
-        playlists.push(item);
-      }
-    }
+  const playlistsMap = new Map();
+  playlistsMap.set('WL', { id: 'WL', title: 'Watch Later' });
 
-  } catch (err) {
-    console.warn('[YouTube Playlist Hider] Could not fetch playlist list:', err);
+  const urlsToFetch = [
+    'https://www.youtube.com/feed/playlists',
+    'https://www.youtube.com/feed/library',
+    'https://www.youtube.com/you'
+  ];
+
+  // 1. Fetch from YouTube web endpoints
+  for (const url of urlsToFetch) {
+    try {
+      const response = await fetch(url, {
+        credentials: 'include',
+        headers: { 'Accept-Language': 'en-US,en;q=0.9' }
+      });
+      
+      if (response.ok) {
+        const html = await response.text();
+        const ytInitialData = parseYtJsonVariable(html, 'ytInitialData');
+        const ytInitialGuideData = parseYtJsonVariable(html, 'ytInitialGuideData');
+
+        if (ytInitialData) {
+          const items = extractPlaylistsFromInitialData(ytInitialData);
+          for (const pl of items) {
+            if (pl.id && !playlistsMap.has(pl.id)) {
+              playlistsMap.set(pl.id, pl);
+            }
+          }
+        }
+
+        if (ytInitialGuideData) {
+          const items = extractPlaylistsFromInitialData(ytInitialGuideData);
+          for (const pl of items) {
+            if (pl.id && !playlistsMap.has(pl.id)) {
+              playlistsMap.set(pl.id, pl);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn(`[YouTube Playlist Hider] Could not fetch playlists from ${url}:`, err);
+    }
   }
 
-  return playlists;
+  // 2. Query open YouTube tabs for in-DOM playlist items
+  try {
+    const tabs = await chrome.tabs.query({ url: 'https://www.youtube.com/*' });
+    for (const tab of tabs) {
+      if (tab.id) {
+        try {
+          const tabRes = await chrome.tabs.sendMessage(tab.id, { action: 'EXTRACT_DOM_PLAYLISTS' });
+          if (tabRes && Array.isArray(tabRes.playlists)) {
+            for (const pl of tabRes.playlists) {
+              if (pl.id && !playlistsMap.has(pl.id)) {
+                playlistsMap.set(pl.id, pl);
+              }
+            }
+          }
+        } catch (e) {
+          // Tab might not have content script ready
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[YouTube Playlist Hider] Could not query open YouTube tabs:', err);
+  }
+
+  return Array.from(playlistsMap.values());
 }
 
 /**
@@ -251,7 +290,7 @@ async function fetchVideoIdsFromPlaylist(playlistId) {
     }
 
     const html = await response.text();
-    const ytInitialData = parseYtInitialData(html);
+    const ytInitialData = parseYtJsonVariable(html, 'ytInitialData');
 
     if (ytInitialData) {
       extractVideoIdsFromData(ytInitialData, videoIds);
@@ -287,19 +326,71 @@ async function fetchVideoIdsFromPlaylist(playlistId) {
 }
 
 /**
- * Extract `var ytInitialData = {...};` from HTML response string
+ * Robust balanced-brace JSON variable parser for YouTube inline scripts
+ * Handles `var X = {`, `window["X"] = {`, `const X = {`, `X = {`
  */
-function parseYtInitialData(html) {
+function parseYtJsonVariable(html, varName) {
+  if (!html || typeof html !== 'string') return null;
+
   try {
-    const match = html.match(/var\s+ytInitialData\s*=\s*({[\s\S]*?});\s*<\/script>/) ||
-                  html.match(/window\["ytInitialData"\]\s*=\s*({[\s\S]*?});\s*<\/script>/);
-    if (match && match[1]) {
-      return JSON.parse(match[1]);
+    const regex = new RegExp(`(?:var\\s+|window\\[['"]${varName}['"]\\]\\s*=\\s*|const\\s+|let\\s+)?${varName}\\s*=\\s*`);
+    const match = html.match(regex);
+    if (!match) return null;
+
+    const startIndex = match.index + match[0].length;
+    if (html[startIndex] !== '{') return null;
+
+    let depth = 0;
+    let inString = false;
+    let escape = false;
+
+    for (let i = startIndex; i < html.length; i++) {
+      const char = html[i];
+
+      if (escape) {
+        escape = false;
+        continue;
+      }
+
+      if (char === '\\' && inString) {
+        escape = true;
+        continue;
+      }
+
+      if (char === '"' || char === "'") {
+        if (!inString) {
+          inString = char;
+        } else if (inString === char) {
+          inString = false;
+        }
+        continue;
+      }
+
+      if (inString) continue;
+
+      if (char === '{') {
+        depth++;
+      } else if (char === '}') {
+        depth--;
+        if (depth === 0) {
+          const jsonStr = html.substring(startIndex, i + 1);
+          try {
+            return JSON.parse(jsonStr);
+          } catch (e) {
+            console.warn(`[YouTube Playlist Hider] JSON parse error for ${varName}:`, e);
+            return null;
+          }
+        }
+      }
     }
-  } catch (e) {
-    console.warn('[YouTube Playlist Hider] ytInitialData JSON parse error:', e);
+  } catch (err) {
+    console.warn(`[YouTube Playlist Hider] Failed to parse ${varName}:`, err);
   }
   return null;
+}
+
+function parseYtInitialData(html) {
+  return parseYtJsonVariable(html, 'ytInitialData');
 }
 
 function extractApiKey(html) {
@@ -343,39 +434,114 @@ function extractVideoIdsFromData(data, videoIdsSet) {
 }
 
 /**
- * Extract playlist items from /feed/playlists initial data
+ * Extract playlist items from ytInitialData / ytInitialGuideData tree
  */
-function extractPlaylistsFromInitialData(ytInitialData) {
+function extractPlaylistsFromInitialData(ytData) {
   const playlists = [];
-  try {
-    const sections = ytInitialData?.contents?.twoColumnBrowseResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.sectionListRenderer?.contents ||
-                     ytInitialData?.contents?.singleColumnBrowseResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.sectionListRenderer?.contents || [];
+  const seenIds = new Set(['WL']); // Watch Later is default
 
-    function searchGrid(obj) {
-      if (!obj || typeof obj !== 'object') return;
-      if (obj.gridPlaylistRenderer) {
-        const p = obj.gridPlaylistRenderer;
-        const id = p.playlistId;
-        const title = p.title?.runs?.[0]?.text || p.title?.simpleText || 'Untitled Playlist';
-        if (id) playlists.push({ id, title });
-        return;
-      }
-      if (obj.playlistRenderer) {
-        const p = obj.playlistRenderer;
-        const id = p.playlistId;
-        const title = p.title?.simpleText || p.title?.runs?.[0]?.text || 'Untitled Playlist';
-        if (id) playlists.push({ id, title });
-        return;
-      }
-      for (const k in obj) {
-        if (typeof obj[k] === 'object' && obj[k] !== null) searchGrid(obj[k]);
+  function getText(titleObj) {
+    if (!titleObj) return '';
+    if (typeof titleObj === 'string') return titleObj;
+    if (titleObj.content) return titleObj.content;
+    if (titleObj.simpleText) return titleObj.simpleText;
+    if (Array.isArray(titleObj.runs) && titleObj.runs.length > 0) {
+      return titleObj.runs.map(r => r.text).join('');
+    }
+    return '';
+  }
+
+  function cleanPlaylistId(id) {
+    if (!id || typeof id !== 'string') return null;
+    if (id.startsWith('VLPL') || id.startsWith('VLLL') || id.startsWith('VLFL') || id.startsWith('VLLM') || id.startsWith('VLUU')) {
+      return id.substring(2);
+    }
+    if (id.startsWith('VLWL')) return 'WL';
+    return id;
+  }
+
+  function isValidPlaylistId(id) {
+    if (!id || typeof id !== 'string' || id === 'WL') return false;
+    return id.startsWith('PL') || id.startsWith('LL') || id.startsWith('FL') || id.startsWith('LM') || id.startsWith('UU');
+  }
+
+  function traverse(data) {
+    if (!data || typeof data !== 'object') return;
+
+    if (Array.isArray(data)) {
+      for (const item of data) traverse(item);
+      return;
+    }
+
+    // Check standard playlist renderers
+    const p = data.gridPlaylistRenderer || data.playlistRenderer || data.compactPlaylistRenderer || data.playlistLockupViewModel;
+    if (p) {
+      const rawId = p.playlistId || p.contentId;
+      const id = cleanPlaylistId(rawId);
+      const title = getText(p.title || p.heading) || 'Untitled Playlist';
+      if (id && isValidPlaylistId(id) && !seenIds.has(id)) {
+        seenIds.add(id);
+        playlists.push({ id, title });
       }
     }
 
-    searchGrid(sections);
+    // Check lockupViewModel (Modern YouTube Layout)
+    if (data.lockupViewModel) {
+      const lvm = data.lockupViewModel;
+      let rawId = lvm.contentId;
+      if (!rawId) {
+        const nav = lvm.onTap?.innertubeCommand;
+        rawId = nav?.watchEndpoint?.playlistId || nav?.browseEndpoint?.browseId;
+      }
+      const id = cleanPlaylistId(rawId);
+      const title = getText(lvm.metadata?.lockupMetadataViewModel?.title || lvm.title) || 'Untitled Playlist';
+      if (id && isValidPlaylistId(id) && !seenIds.has(id)) {
+        seenIds.add(id);
+        playlists.push({ id, title });
+      }
+    }
+
+    // Check guideEntryRenderer (Sidebar Menu items)
+    if (data.guideEntryRenderer) {
+      const ge = data.guideEntryRenderer;
+      const nav = ge.navigationEndpoint;
+      const rawId = nav?.watchEndpoint?.playlistId || nav?.browseEndpoint?.browseId;
+      const url = nav?.commandMetadata?.webCommandMetadata?.url;
+      let id = cleanPlaylistId(rawId);
+      if (!id && url && url.includes('list=')) {
+        const match = url.match(/list=([a-zA-Z0-9_-]+)/);
+        if (match) id = cleanPlaylistId(match[1]);
+      }
+      const title = getText(ge.title) || 'Untitled Playlist';
+      if (id && isValidPlaylistId(id) && !seenIds.has(id)) {
+        seenIds.add(id);
+        playlists.push({ id, title });
+      }
+    }
+
+    // Check generic playlistId property
+    if (data.playlistId && typeof data.playlistId === 'string' && data.playlistId !== 'WL') {
+      const id = cleanPlaylistId(data.playlistId);
+      const title = getText(data.title) || 'Untitled Playlist';
+      if (id && isValidPlaylistId(id) && !seenIds.has(id)) {
+        seenIds.add(id);
+        playlists.push({ id, title });
+      }
+    }
+
+    for (const k in data) {
+      if (Object.prototype.hasOwnProperty.call(data, k) && typeof data[k] === 'object' && data[k] !== null) {
+        traverse(data[k]);
+      }
+    }
+  }
+
+  try {
+    traverse(ytData);
   } catch (e) {
     console.warn('[YouTube Playlist Hider] Error extracting playlists:', e);
   }
+
   return playlists;
 }
 
@@ -430,3 +596,4 @@ async function fetchContinuation(token, apiKey) {
   }
   return null;
 }
+

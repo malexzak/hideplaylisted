@@ -263,4 +263,46 @@
     }
     return false;
   }
+
+  // Listen for DOM playlist extraction request from background script
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message.action === 'EXTRACT_DOM_PLAYLISTS') {
+      const playlists = extractDOMPlaylists();
+      sendResponse({ playlists });
+      return true;
+    }
+  });
+
+  function extractDOMPlaylists() {
+    const playlistsMap = new Map();
+
+    const links = document.querySelectorAll('a[href*="list="], a[href*="/playlist?list="]');
+    for (const link of links) {
+      const href = link.getAttribute('href') || '';
+      const match = href.match(/[?&]list=([a-zA-Z0-9_-]+)/);
+      if (match && match[1]) {
+        let id = match[1];
+        if (id.startsWith('VLPL') || id.startsWith('VLLL') || id.startsWith('VLFL') || id.startsWith('VLLM') || id.startsWith('VLUU')) {
+          id = id.substring(2);
+        }
+        if (id.startsWith('VLWL')) id = 'WL';
+
+        if (id !== 'WL' && (id.startsWith('PL') || id.startsWith('LL') || id.startsWith('FL') || id.startsWith('LM') || id.startsWith('UU'))) {
+          let title = (link.textContent || '').trim();
+          if (title.includes('\n')) {
+            title = title.split('\n')[0].trim();
+          }
+          if (!title) {
+            title = link.getAttribute('title') || link.getAttribute('aria-label') || 'Untitled Playlist';
+          }
+          if (id && title && title.length < 100 && !playlistsMap.has(id)) {
+            playlistsMap.set(id, { id, title });
+          }
+        }
+      }
+    }
+
+    return Array.from(playlistsMap.values());
+  }
 })();
+
