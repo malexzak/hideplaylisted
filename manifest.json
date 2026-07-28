@@ -5,7 +5,8 @@
   "description": "Hides YouTube homepage recommendation cards if they are in your Watch Later or selected playlists.",
   "permissions": [
     "storage",
-    "alarms"
+    "alarms",
+    "webRequest"
   ],
   "host_permissions": [
     "https://www.youtube.com/*"

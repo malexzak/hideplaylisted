@@ -45,11 +45,43 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
 });
 
+// Debounced sync trigger
+let syncTimeout = null;
+function triggerDebouncedSync(delayMs = 1500) {
+  if (syncTimeout) clearTimeout(syncTimeout);
+  syncTimeout = setTimeout(() => {
+    syncTimeout = null;
+    syncPlaylists();
+  }, delayMs);
+}
+
+// Monitor YouTube network calls for playlist modifications (e.g., adding to Watch Later or custom playlists)
+if (chrome.webRequest && chrome.webRequest.onCompleted) {
+  chrome.webRequest.onCompleted.addListener(
+    (details) => {
+      console.log('[YouTube Playlist Hider] Detected playlist modification network call:', details.url);
+      triggerDebouncedSync(1500);
+    },
+    {
+      urls: [
+        'https://www.youtube.com/youtubei/v1/browse/edit_playlist*',
+        'https://www.youtube.com/youtubei/v1/playlist/add_to_playlist*'
+      ]
+    }
+  );
+}
+
 // Message listener for popup & content scripts
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === 'SYNC_NOW') {
     syncPlaylists().then(res => sendResponse(res));
     return true; // Keep channel open for async response
+  }
+
+  if (message.action === 'WATCH_LATER_ADDED') {
+    handleWatchLaterAdded(message.videoId);
+    sendResponse({ success: true });
+    return true;
   }
   
   if (message.action === 'FETCH_AVAILABLE_PLAYLISTS') {
@@ -67,6 +99,32 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 });
+
+async function handleWatchLaterAdded(videoId) {
+  if (videoId && typeof videoId === 'string') {
+    try {
+      const data = await chrome.storage.local.get(['hiddenVideoIds', 'hiddenVideoMap']);
+      const hiddenIds = new Set(data.hiddenVideoIds || []);
+      const hiddenMap = data.hiddenVideoMap || {};
+
+      hiddenIds.add(videoId);
+      if (!hiddenMap[videoId]) {
+        hiddenMap[videoId] = { playlistId: 'WL', playlistTitle: 'Watch Later' };
+      }
+
+      await chrome.storage.local.set({
+        hiddenVideoIds: Array.from(hiddenIds),
+        hiddenVideoMap: hiddenMap
+      });
+      console.log(`[YouTube Playlist Hider] Immediately added video ${videoId} to Watch Later local filter.`);
+    } catch (err) {
+      console.error('[YouTube Playlist Hider] Error processing instant Watch Later addition:', err);
+    }
+  }
+  
+  // Trigger debounced full sync to ensure server data is fully synchronized
+  triggerDebouncedSync(1500);
+}
 
 /**
  * Main Sync Function: Fetches all selected playlists and extracts video IDs.

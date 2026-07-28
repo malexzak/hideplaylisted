@@ -26,6 +26,9 @@
       }
     });
 
+    // Listen for Watch Later additions via user interaction
+    setupWatchLaterListener();
+
     // Start DOM Mutation Observer
     observeDOM();
 
@@ -172,5 +175,74 @@
     return String(str).replace(/[&<>"']/g, (m) => ({
       '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
     })[m]);
+  }
+
+  /**
+   * Listen for user interactions with YouTube's Watch Later controls
+   */
+  function setupWatchLaterListener() {
+    document.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!target || !(target instanceof Element)) return;
+
+      if (!isWatchLaterElement(target)) return;
+
+      // Try to get video ID from closest video card or current watch URL
+      const card = target.closest('ytd-rich-item-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-video-renderer, ytd-playlist-video-renderer');
+      let videoId = card ? extractVideoId(card) : null;
+
+      if (!videoId && window.location.pathname === '/watch') {
+        const match = window.location.search.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
+        if (match) videoId = match[1];
+      }
+
+      if (videoId) {
+        state.hiddenIdsSet.add(videoId);
+        if (!state.hiddenMap[videoId]) {
+          state.hiddenMap[videoId] = { playlistId: 'WL', playlistTitle: 'Watch Later' };
+        }
+        if (card) {
+          processVideoCard(card);
+        } else {
+          scanAndFilterPage();
+        }
+      }
+
+      // Notify background script to save and trigger debounced sync
+      try {
+        chrome.runtime.sendMessage({ action: 'WATCH_LATER_ADDED', videoId }).catch(() => {});
+      } catch (e) {
+        // Context invalidated or channel closed
+      }
+    }, true);
+  }
+
+  function isWatchLaterElement(el) {
+    let current = el;
+    for (let i = 0; i < 5 && current && current !== document.body; i++) {
+      const ariaLabel = (current.getAttribute('aria-label') || '').toLowerCase();
+      const title = (current.getAttribute('title') || '').toLowerCase();
+      const text = (current.textContent || '').trim().toLowerCase();
+
+      if (ariaLabel.includes('watch later') || title.includes('watch later')) {
+        return true;
+      }
+
+      if (current.tagName.toLowerCase() === 'ytd-thumbnail-overlay-toggle-button-renderer') {
+        return true;
+      }
+
+      if (
+        (current.tagName.toLowerCase().includes('menu') || 
+         current.tagName.toLowerCase().includes('item') || 
+         current.tagName.toLowerCase().includes('checkbox')) && 
+        text.includes('watch later')
+      ) {
+        return true;
+      }
+
+      current = current.parentElement;
+    }
+    return false;
   }
 })();
