@@ -30,6 +30,9 @@
     // Listen for Watch Later additions via user interaction
     setupWatchLaterListener();
 
+    // Listen for YouTube SPA navigation events
+    setupNavigationListeners();
+
     // Start DOM Mutation Observer
     observeDOM();
 
@@ -81,7 +84,7 @@
   }
 
   /**
-   * Scans all video elements on the YouTube page and applies hiding logic
+   * Scans video elements exclusively on the YouTube homepage and applies hiding logic
    */
   function scanAndFilterPage() {
     if (!state.enabled || state.hiddenIdsSet.size === 0) {
@@ -90,17 +93,32 @@
       return;
     }
 
-    // Select video cards on homepage & grid views
-    const videoSelectors = [
-      'ytd-rich-item-renderer',
-      'ytd-compact-video-renderer',
-      'ytd-grid-video-renderer',
-      'ytd-video-renderer'
-    ];
+    // Only hide videos on the YouTube home page
+    if (!isHomePage()) {
+      unhideNonHomeElements();
+      return;
+    }
 
-    const cards = document.querySelectorAll(videoSelectors.join(', '));
+    // Select video cards strictly on the homepage
+    // Modern YouTube homepage renders cards as ytd-rich-item-renderer inside ytd-browse[page-subtype="home"]
+    const homeBrowse = document.querySelector('ytd-browse[page-subtype="home"]');
+    const container = homeBrowse || (isHomePage() ? document.querySelector('ytd-page-manager > ytd-browse') : null);
+    if (!container) return;
+
+    // Double check container is not a channel or other non-home browse page
+    const subtype = container.getAttribute('page-subtype');
+    if (subtype && subtype !== 'home') {
+      return;
+    }
+
+    const cards = container.querySelectorAll('ytd-rich-item-renderer');
 
     for (const card of cards) {
+      // Ensure the card actually belongs to the home page container and not a channel/other view
+      const browseParent = card.closest('ytd-browse');
+      if (browseParent && browseParent.getAttribute('page-subtype') && browseParent.getAttribute('page-subtype') !== 'home') {
+        continue;
+      }
       processVideoCard(card);
     }
 
@@ -111,9 +129,12 @@
    * Triggers YouTube infinite scroll if hiding videos leaves too few items in the viewport
    */
   function triggerInfiniteScrollIfNeeded() {
-    if (!state.enabled || state.hideMode !== 'hide') return;
+    if (!isHomePage() || !state.enabled || state.hideMode !== 'hide') return;
 
-    const continuation = document.querySelector('ytd-continuation-item-renderer');
+    const homeBrowse = document.querySelector('ytd-browse[page-subtype="home"]');
+    const continuation = homeBrowse
+      ? homeBrowse.querySelector('ytd-continuation-item-renderer')
+      : document.querySelector('ytd-continuation-item-renderer');
     if (!continuation) return;
 
     const rect = continuation.getBoundingClientRect();
@@ -154,14 +175,14 @@
 
   function extractVideoId(card) {
     // Check main link anchors
-    const anchor = card.querySelector('a#thumbnail[href*="v="], a#video-title-link[href*="v="], a.ytd-thumbnail[href*="v="], a[href*="/watch?v="]');
+    const anchor = card.querySelector('a#thumbnail[href*="v="], a#thumbnail[href*="/shorts/"], a#video-title-link[href*="v="], a#video-title-link[href*="/shorts/"], a.ytd-thumbnail[href*="v="], a.ytd-thumbnail[href*="/shorts/"], a[href*="/watch?v="], a[href*="/shorts/"]');
     if (!anchor) return null;
 
     const href = anchor.getAttribute('href');
     if (!href) return null;
 
-    const match = href.match(/[?&]v=([a-zA-Z0-9_-]{11})/);
-    return match ? match[1] : null;
+    const match = href.match(/[?&]v=([a-zA-Z0-9_-]{11})/) || href.match(/\/shorts\/([a-zA-Z0-9_-]{11})/);
+    return match ? (match[1] || match[2]) : null;
   }
 
   function addBadge(card, playlistName) {
@@ -193,6 +214,59 @@
       card.removeAttribute('data-hp-filtered');
       removeBadge(card);
     }
+  }
+
+  /**
+   * Restores any video elements outside the home page container
+   */
+  function unhideNonHomeElements() {
+    const hiddenCards = document.querySelectorAll('[data-hp-filtered]');
+    if (hiddenCards.length === 0) return;
+
+    for (const card of hiddenCards) {
+      const homeParent = card.closest('ytd-browse[page-subtype="home"]');
+      if (!homeParent) {
+        card.classList.remove('hp-hidden', 'hp-dimmed');
+        card.removeAttribute('data-hp-filtered');
+        removeBadge(card);
+      }
+    }
+  }
+
+  /**
+   * Returns true if the current page is YouTube's home page
+   */
+  function isHomePage() {
+    const path = window.location.pathname;
+    return path === '/' || path === '';
+  }
+
+  /**
+   * Checks if a card belongs to YouTube's home browse container
+   */
+  function isHomePageCard(card) {
+    if (!isHomePage()) return false;
+    const browseParent = card.closest('ytd-browse');
+    if (!browseParent) return true;
+    const subtype = browseParent.getAttribute('page-subtype');
+    return !subtype || subtype === 'home';
+  }
+
+  /**
+   * Listen for YouTube single-page app navigation events to enforce homepage-only filtering
+   */
+  function setupNavigationListeners() {
+    const handleNavigation = () => {
+      if (!isHomePage()) {
+        unhideNonHomeElements();
+      } else {
+        scheduleScan();
+      }
+    };
+
+    window.addEventListener('yt-navigate-finish', handleNavigation);
+    document.addEventListener('yt-navigate-finish', handleNavigation);
+    window.addEventListener('popstate', handleNavigation);
   }
 
   function escapeHTML(str) {
@@ -228,10 +302,13 @@
         if (!state.hiddenMap[videoId]) {
           state.hiddenMap[videoId] = { playlistId: 'WL', playlistTitle: 'Watch Later' };
         }
-        if (card) {
-          processVideoCard(card);
-        } else {
-          scanAndFilterPage();
+        // Only hide the card immediately if currently on the homepage and it is a homepage card
+        if (isHomePage()) {
+          if (card && isHomePageCard(card)) {
+            processVideoCard(card);
+          } else {
+            scanAndFilterPage();
+          }
         }
       }
 

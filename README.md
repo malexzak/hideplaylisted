@@ -6,7 +6,7 @@ A browser extension for Chrome, Firefox, and Chromium-based browsers that hides 
 
 ## Features
 
-- **Automatic homepage filtering**: Hides or dims recommendation cards for videos present in your playlists.
+- **Automatic homepage filtering**: Hides or dims recommendation cards for videos present in your playlists exclusively on the YouTube home page, leaving channel pages, search results, and other feeds untouched.
 - **Custom playlist support**: Choose which of your saved playlists to filter by directly from the extension menu.
 - **Real-time & background sync**: Captures "Watch Later" additions instantly while browsing YouTube, with configurable periodic background sync.
 - **Flexible display options**: Toggle between hiding matching video cards completely or dimming them with an indicator badge.
