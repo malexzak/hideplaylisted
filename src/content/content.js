@@ -12,6 +12,12 @@
   const DIMMED_CLASS = 'yph-dimmed';
   const BADGE_CLASS = 'yph-badge';
   const INFINITE_SCROLL_THROTTLE_MS = 450;
+  const ALLOWED_INNERTUBE_ENDPOINTS = new Set([
+    '/youtubei/v1/browse',
+    '/youtubei/v1/guide',
+  ]);
+  const INNERTUBE_TIMEOUT_MS = 15000;
+  const FALLBACK_CLIENT_VERSION = '2.20260101.00.00';
 
   const state = {
     enabled: true,
@@ -24,6 +30,7 @@
   let scanScheduled = false;
   let lastScrollTriggerAt = 0;
   let currentFilteredCount = 0;
+  let cachedLocalizedWatchLaterLabel = null;
 
   init();
 
@@ -60,6 +67,13 @@
         return false;
       }
 
+      if (message.action === 'INNERTUBE_REQUEST') {
+        handleInnertubeRequest(message)
+          .then((result) => sendResponse(result))
+          .catch((err) => sendResponse({ ok: false, error: err?.message || 'Request failed' }));
+        return true;
+      }
+
       return false;
     });
 
@@ -67,7 +81,25 @@
     setupNavigationListeners();
     observeDOM();
     scanAndFilterPage();
-    requestFreshSyncIfNeeded();
+    checkAccountAndEnsureFresh();
+  }
+
+  async function notifyActiveAccount() {
+    if (document.visibilityState !== 'visible') return null;
+    const accountKey = buildAccountKey(extractTabYtConfig());
+    if (!accountKey) return null;
+    try {
+      return await chrome.runtime.sendMessage({ action: 'ACCOUNT_CHECK', accountKey });
+    } catch {
+      return null;
+    }
+  }
+
+  async function checkAccountAndEnsureFresh() {
+    const res = await notifyActiveAccount();
+    if (!res?.switched) {
+      requestFreshSyncIfNeeded();
+    }
   }
 
   function requestFreshSyncIfNeeded() {
@@ -364,9 +396,10 @@
         unhideNonHomeElements();
         currentFilteredCount = 0;
         setHideGridReflowActive(false);
+        notifyActiveAccount();
       } else {
         scheduleScan();
-        requestFreshSyncIfNeeded();
+        checkAccountAndEnsureFresh();
       }
     };
 
@@ -374,12 +407,12 @@
     window.addEventListener('popstate', handleNavigation);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        requestFreshSyncIfNeeded();
+        checkAccountAndEnsureFresh();
       }
     });
   }
 
-  const VIDEO_CARD_SELECTOR = 'ytd-rich-item-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-video-renderer, ytd-playlist-video-renderer';
+  const VIDEO_CARD_SELECTOR = 'ytd-rich-item-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, ytd-video-renderer, ytd-playlist-video-renderer, yt-lockup-view-model';
   const MENU_CONTAINER_TAGS = new Set([
     'ytd-menu-popup-renderer',
     'ytd-menu-renderer',
@@ -393,10 +426,45 @@
     'ytd-playlist-add-to-option-renderer',
   ]);
 
+  function getLocalizedWatchLaterLabel() {
+    if (cachedLocalizedWatchLaterLabel !== null) {
+      return cachedLocalizedWatchLaterLabel || null;
+    }
+
+    const link = document.querySelector(
+      'ytd-guide-entry-renderer a[href="/playlist?list=WL"], ytd-guide-entry-renderer a[href*="/playlist?list=WL&"], ytd-mini-guide-entry-renderer a[href="/playlist?list=WL"], ytd-mini-guide-entry-renderer a[href*="/playlist?list=WL&"]',
+    );
+    if (!link) return null;
+
+    const ignoredLabels = new Set(['view full playlist', 'play all', 'shuffle']);
+    const candidates = [
+      link.getAttribute('title'),
+      link.getAttribute('aria-label'),
+      (link.textContent || '').split('\n')[0],
+    ];
+    for (const raw of candidates) {
+      const label = (raw || '').trim().toLowerCase();
+      if (!label || label.length > 60 || ignoredLabels.has(label)) continue;
+      if (label === 'watch later') {
+        cachedLocalizedWatchLaterLabel = '';
+        return null;
+      }
+      cachedLocalizedWatchLaterLabel = label;
+      return label;
+    }
+    return null;
+  }
+
   function detectWatchLaterClick(target) {
     if (target.closest('a[href], ytd-guide-entry-renderer, ytd-mini-guide-entry-renderer')) {
       return { matched: false, removed: false };
     }
+
+    const localizedLabel = getLocalizedWatchLaterLabel();
+    const matchesWatchLaterText = (text) => (
+      text.includes('watch later')
+      || (localizedLabel !== null && text.includes(localizedLabel))
+    );
 
     let current = target;
     for (let i = 0; i < 8 && current && current !== document.body; i++) {
@@ -417,9 +485,9 @@
       const tooltip = (current.getAttribute('data-tooltip-text') || '').toLowerCase();
 
       const hasWatchLaterLabel = (
-        ariaLabel.includes('watch later')
-        || title.includes('watch later')
-        || tooltip.includes('watch later')
+        matchesWatchLaterText(ariaLabel)
+        || matchesWatchLaterText(title)
+        || matchesWatchLaterText(tooltip)
       );
 
       const trimmedText = (current.textContent || '').trim().toLowerCase();
@@ -435,7 +503,7 @@
       const isMenuWatchLater = isMenuItemLike
         && trimmedText.length > 0
         && trimmedText.length <= 80
-        && trimmedText.includes('watch later');
+        && matchesWatchLaterText(trimmedText);
 
       if (hasWatchLaterLabel || isMenuWatchLater) {
         const label = `${ariaLabel} ${title} ${tooltip}`;
@@ -509,9 +577,10 @@
         }
 
         if (state.enabled && isHomePage()) {
-          if (card && isHomePageCard(card)) {
-            const wasFiltered = Boolean(card.dataset.yphMode);
-            const isNowFiltered = processVideoCard(card);
+          const homeCard = target.closest('ytd-rich-item-renderer');
+          if (homeCard && isHomePageCard(homeCard)) {
+            const wasFiltered = Boolean(homeCard.dataset.yphMode);
+            const isNowFiltered = processVideoCard(homeCard);
             currentFilteredCount = Math.max(
               0,
               currentFilteredCount + (isNowFiltered ? 1 : 0) - (wasFiltered ? 1 : 0),
@@ -548,6 +617,183 @@
       }
     }
     return trimmed;
+  }
+
+  function extractTabYtConfig() {
+    let apiKey = null;
+    let clientVersion = FALLBACK_CLIENT_VERSION;
+    let loggedIn = null;
+    let sessionIndex = null;
+    let delegatedSessionId = null;
+    let visitorData = null;
+    let datasyncId = null;
+
+    const scripts = document.scripts;
+    for (let i = 0; i < scripts.length; i++) {
+      const script = scripts[i];
+      if (script.src) continue;
+      const text = script.textContent || '';
+      if (!text.includes('INNERTUBE_API_KEY') && !text.includes('ytcfg.set')) continue;
+
+      const apiKeyMatch = text.match(/"INNERTUBE_API_KEY"\s*:\s*"([a-zA-Z0-9_-]+)"/);
+      if (apiKeyMatch) apiKey = apiKeyMatch[1];
+
+      const clientVersionMatch = text.match(/"INNERTUBE_CLIENT_VERSION"\s*:\s*"([^"]+)"/);
+      if (clientVersionMatch) clientVersion = clientVersionMatch[1];
+
+      const loggedInMatch = text.match(/"LOGGED_IN"\s*:\s*(true|false)/);
+      if (loggedInMatch) loggedIn = loggedInMatch[1] === 'true';
+
+      const sessionIndexMatch = text.match(/"SESSION_INDEX"\s*:\s*"?(\d+)"?/);
+      if (sessionIndexMatch) sessionIndex = sessionIndexMatch[1];
+
+      const delegatedSessionIdMatch = text.match(/"DELEGATED_SESSION_ID"\s*:\s*"([^"]+)"/);
+      if (delegatedSessionIdMatch) delegatedSessionId = delegatedSessionIdMatch[1];
+
+      const visitorDataMatch = text.match(/"VISITOR_DATA"\s*:\s*"([^"]+)"/);
+      if (visitorDataMatch) visitorData = visitorDataMatch[1];
+
+      const datasyncIdMatch = text.match(/"DATASYNC_ID"\s*:\s*"([^"]+)"/);
+      if (datasyncIdMatch) datasyncId = datasyncIdMatch[1];
+    }
+
+    return {
+      apiKey,
+      clientVersion,
+      loggedIn,
+      sessionIndex,
+      delegatedSessionId,
+      visitorData,
+      datasyncId,
+    };
+  }
+
+  function buildAccountKey(config) {
+    if (!config) return null;
+    if (config.loggedIn === false) return 'signed_out';
+    if (config.datasyncId) return `ds:${config.datasyncId}`;
+    if (config.sessionIndex != null || config.delegatedSessionId) {
+      return `idx:${config.sessionIndex ?? ''}|del:${config.delegatedSessionId ?? ''}`;
+    }
+    return null;
+  }
+
+  function getCookieValue(name) {
+    const cookieStr = document.cookie;
+    if (!cookieStr) return null;
+    const parts = cookieStr.split(';');
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const eqIndex = part.indexOf('=');
+      if (eqIndex !== -1 && part.slice(0, eqIndex).trim() === name) {
+        return part.slice(eqIndex + 1);
+      }
+    }
+    return null;
+  }
+
+  async function sha1Hex(input) {
+    const bytes = new TextEncoder().encode(input);
+    const digest = await crypto.subtle.digest('SHA-1', bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('');
+  }
+
+  async function buildSapisidAuthHeader() {
+    if (!globalThis.crypto?.subtle) return null;
+    const origin = window.location.origin;
+    const timestamp = Math.floor(Date.now() / 1000);
+    const sapisid = getCookieValue('SAPISID') || getCookieValue('__Secure-3PAPISID');
+    const sapisid1p = getCookieValue('__Secure-1PAPISID');
+    const sapisid3p = getCookieValue('__Secure-3PAPISID');
+
+    const entries = [
+      ['SAPISIDHASH', sapisid],
+      ['SAPISID1PHASH', sapisid1p],
+      ['SAPISID3PHASH', sapisid3p],
+    ];
+
+    const parts = [];
+    for (const [scheme, value] of entries) {
+      if (!value) continue;
+      const hash = await sha1Hex(`${timestamp} ${value} ${origin}`);
+      parts.push(`${scheme} ${timestamp}_${hash}`);
+    }
+
+    return parts.length > 0 ? parts.join(' ') : null;
+  }
+
+  async function handleInnertubeRequest(message) {
+    const endpoint = message?.endpoint;
+    if (!ALLOWED_INNERTUBE_ENDPOINTS.has(endpoint)) {
+      return { ok: false, reason: 'disallowed_endpoint', loggedIn: null, accountKey: null };
+    }
+
+    const config = extractTabYtConfig();
+    const accountKey = buildAccountKey(config);
+    if (!config.apiKey) {
+      return { ok: false, reason: 'no_api_key', loggedIn: config.loggedIn, accountKey };
+    }
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Origin': window.location.origin,
+      'X-YouTube-Client-Name': '1',
+      'X-YouTube-Client-Version': config.clientVersion,
+    };
+    if (config.loggedIn !== false) {
+      const authHeader = await buildSapisidAuthHeader();
+      if (authHeader) {
+        headers.Authorization = authHeader;
+      }
+      if (config.sessionIndex != null) {
+        headers['X-Goog-AuthUser'] = String(config.sessionIndex);
+      }
+      if (config.delegatedSessionId) {
+        headers['X-Goog-PageId'] = String(config.delegatedSessionId);
+      }
+    }
+    if (config.visitorData) {
+      headers['X-Goog-Visitor-Id'] = String(config.visitorData);
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), INNERTUBE_TIMEOUT_MS);
+    try {
+      const url = `${window.location.origin}${endpoint}?key=${encodeURIComponent(config.apiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({
+          ...(message.body || {}),
+          context: {
+            client: {
+              clientName: 'WEB',
+              clientVersion: config.clientVersion,
+            },
+          },
+        }),
+        signal: controller.signal,
+      });
+
+      if (!response.ok) {
+        return { ok: false, status: response.status, loggedIn: config.loggedIn, accountKey };
+      }
+
+      const data = await response.json();
+      return { ok: true, data, loggedIn: config.loggedIn, accountKey };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err?.message || 'Request failed',
+        loggedIn: config.loggedIn,
+        accountKey,
+      };
+    } finally {
+      clearTimeout(timeoutId);
+    }
   }
 
   function extractDOMPlaylists() {

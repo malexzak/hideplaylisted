@@ -17,6 +17,8 @@ export const MESSAGE_ACTIONS = Object.freeze({
   WATCH_LATER_ADDED: 'WATCH_LATER_ADDED',
   EXTRACT_DOM_PLAYLISTS: 'EXTRACT_DOM_PLAYLISTS',
   GET_PAGE_STATS: 'GET_PAGE_STATS',
+  INNERTUBE_REQUEST: 'INNERTUBE_REQUEST',
+  ACCOUNT_CHECK: 'ACCOUNT_CHECK',
 });
 
 export const DEFAULT_SETTINGS = Object.freeze({
@@ -27,6 +29,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   playlistVideos: {}, // playlistId -> string[]
   hiddenVideoIds: [],
   hiddenVideoMap: {}, // videoId -> { playlistId, playlistTitle }
+  lastAccountKey: null,
+  accountSelections: {}, // accountKey -> string[]
   lastSyncTime: null,
   syncStatus: { state: 'idle', message: '', count: 0 },
 });

@@ -25,6 +25,189 @@ let activeSyncPromise = null;
 let pendingResync = false;
 let debouncedTimer = null;
 let dirtyWhileDisabled = false;
+let accountChangeQueue = Promise.resolve();
+
+function normalizeSelectedIds(ids) {
+  return Array.from(
+    new Set(
+      (Array.isArray(ids) ? ids : [])
+        .map(normalizePlaylistId)
+        .filter((id) => Boolean(id) && isValidPlaylistId(id)),
+    ),
+  );
+}
+
+/**
+ * Handle active YouTube account/channel switches without leaking cached playlists or videos.
+ * Preserves per-account selectedPlaylistIds across switches.
+ */
+export function handleAccountChange(accountKey) {
+  const run = async () => {
+    if (typeof accountKey !== 'string' || !accountKey) {
+      return { switched: false };
+    }
+
+    const current = await getSettings([
+      'enabled',
+      'lastAccountKey',
+      'selectedPlaylistIds',
+      'accountSelections',
+    ]);
+
+    if (!current.lastAccountKey) {
+      await setSettings({ lastAccountKey: accountKey });
+      return { switched: false };
+    }
+
+    if (current.lastAccountKey === accountKey) {
+      return { switched: false };
+    }
+
+    const nextSelections = { ...(current.accountSelections || {}) };
+    if (current.lastAccountKey !== 'signed_out') {
+      nextSelections[current.lastAccountKey] = normalizeSelectedIds(current.selectedPlaylistIds);
+    }
+
+    const nextSelectedIds = accountKey === 'signed_out'
+      ? [WATCH_LATER_ID]
+      : (Array.isArray(nextSelections[accountKey])
+        ? normalizeSelectedIds(nextSelections[accountKey])
+        : [WATCH_LATER_ID]);
+
+    const nextStatus = accountKey === 'signed_out'
+      ? { state: 'signed_out', message: 'Sign in to YouTube to sync your playlists', count: 0 }
+      : { state: 'idle', message: '', count: 0 };
+
+    await setSettings({
+      lastAccountKey: accountKey,
+      accountSelections: nextSelections,
+      selectedPlaylistIds: nextSelectedIds,
+      availablePlaylists: [{ id: WATCH_LATER_ID, title: WATCH_LATER_TITLE, count: null }],
+      playlistVideos: {},
+      hiddenVideoIds: [],
+      hiddenVideoMap: {},
+      lastSyncTime: null,
+      syncStatus: nextStatus,
+    });
+
+    if (accountKey !== 'signed_out') {
+      if (current.enabled) {
+        syncPlaylists();
+      } else {
+        dirtyWhileDisabled = true;
+      }
+    }
+
+    return { switched: true };
+  };
+
+  const resultPromise = accountChangeQueue.then(run, run);
+  accountChangeQueue = resultPromise.catch(() => {});
+  return resultPromise;
+}
+
+function applySyncedPlaylistCounts(playlists, playlistVideos) {
+  if (!Array.isArray(playlists) || !playlistVideos || typeof playlistVideos !== 'object') {
+    return playlists;
+  }
+  return playlists.map((pl) => (
+    pl && Array.isArray(playlistVideos[pl.id])
+      ? { ...pl, count: playlistVideos[pl.id].length }
+      : pl
+  ));
+}
+
+/**
+ * Refresh available playlists while isolating cache and selections on account switches.
+ */
+export async function refreshAvailablePlaylists() {
+  const { playlists, loggedOut, ok, accountKey } = await fetchUserPlaylists();
+  const current = await getSettings([
+    'enabled',
+    'availablePlaylists',
+    'selectedPlaylistIds',
+    'playlistVideos',
+    'hiddenVideoIds',
+    'syncStatus',
+    'lastAccountKey',
+    'accountSelections',
+  ]);
+
+  if (!ok) {
+    return { playlists: current.availablePlaylists, loggedOut: false, ok: false };
+  }
+
+  const switched = Boolean(
+    accountKey
+    && current.lastAccountKey
+    && accountKey !== current.lastAccountKey,
+  );
+
+  if (switched) {
+    const nextSelections = { ...(current.accountSelections || {}) };
+    if (current.lastAccountKey !== 'signed_out') {
+      nextSelections[current.lastAccountKey] = normalizeSelectedIds(current.selectedPlaylistIds);
+    }
+
+    const nextSelectedIds = accountKey === 'signed_out'
+      ? [WATCH_LATER_ID]
+      : (Array.isArray(nextSelections[accountKey])
+        ? normalizeSelectedIds(nextSelections[accountKey])
+        : [WATCH_LATER_ID]);
+
+    const nextPlaylists = filterValidPlaylists(playlists);
+    const hasCustomPlaylists = nextPlaylists.some((p) => p.id !== WATCH_LATER_ID);
+    const nextStatus = loggedOut && !hasCustomPlaylists
+      ? { state: 'signed_out', message: 'Sign in to YouTube to discover playlists', count: 0 }
+      : { state: 'idle', message: '', count: 0 };
+
+    await setSettings({
+      lastAccountKey: accountKey,
+      accountSelections: nextSelections,
+      selectedPlaylistIds: nextSelectedIds,
+      availablePlaylists: nextPlaylists,
+      playlistVideos: {},
+      hiddenVideoIds: [],
+      hiddenVideoMap: {},
+      lastSyncTime: null,
+      syncStatus: nextStatus,
+    });
+
+    if (!loggedOut) {
+      if (current.enabled) {
+        syncPlaylists();
+      } else {
+        dirtyWhileDisabled = true;
+      }
+    }
+
+    return { playlists: nextPlaylists, loggedOut, ok: true };
+  }
+
+  const merged = applySyncedPlaylistCounts(
+    mergePlaylists(current.availablePlaylists, playlists),
+    current.playlistVideos,
+  );
+  const updates = { availablePlaylists: merged };
+  if (!current.lastAccountKey && accountKey) {
+    updates.lastAccountKey = accountKey;
+  }
+  if (loggedOut && !merged.some((p) => p.id !== WATCH_LATER_ID)) {
+    updates.syncStatus = {
+      state: 'signed_out',
+      message: 'Sign in to YouTube to discover playlists',
+      count: current.hiddenVideoIds.length,
+    };
+  } else if (!loggedOut && current.syncStatus?.state === 'signed_out') {
+    updates.syncStatus = {
+      state: 'idle',
+      message: '',
+      count: current.hiddenVideoIds.length,
+    };
+  }
+  await setSettings(updates);
+  return { playlists: merged, loggedOut, ok: true };
+}
 
 /**
  * Trigger a background sync only when filtering is enabled, no sync is running,
@@ -132,6 +315,8 @@ async function executeSync() {
     'availablePlaylists',
     'playlistVideos',
     'hiddenVideoIds',
+    'lastAccountKey',
+    'accountSelections',
   ]);
 
   const existingCount = current.hiddenVideoIds.length;
@@ -145,22 +330,47 @@ async function executeSync() {
   });
 
   try {
-    const selectedIds = Array.from(
-      new Set(
-        current.selectedPlaylistIds
-          .map(normalizePlaylistId)
-          .filter((id) => Boolean(id) && isValidPlaylistId(id)),
-      ),
+    let selectedIds = normalizeSelectedIds(current.selectedPlaylistIds);
+
+    const {
+      playlists: discovered,
+      loggedOut: discoveryLoggedOut,
+      accountKey: detectedAccountKey,
+      tabId: discoveryTabId,
+    } = await fetchUserPlaylists();
+
+    const switchedDuringSync = Boolean(
+      detectedAccountKey
+      && current.lastAccountKey
+      && detectedAccountKey !== current.lastAccountKey,
     );
 
-    const { playlists: discovered, loggedOut: discoveryLoggedOut } = await fetchUserPlaylists();
-    let mergedPlaylists = mergePlaylists(current.availablePlaylists, discovered);
+    const activeAccountKey = detectedAccountKey || current.lastAccountKey || null;
+    const nextAccountSelections = { ...(current.accountSelections || {}) };
 
-    const nextPlaylistVideos = { ...(current.playlistVideos || {}) };
+    let mergedPlaylists;
+    let nextPlaylistVideos;
+    if (switchedDuringSync) {
+      if (current.lastAccountKey !== 'signed_out') {
+        nextAccountSelections[current.lastAccountKey] = selectedIds;
+      }
+      selectedIds = detectedAccountKey === 'signed_out'
+        ? [WATCH_LATER_ID]
+        : (Array.isArray(nextAccountSelections[detectedAccountKey])
+          ? normalizeSelectedIds(nextAccountSelections[detectedAccountKey])
+          : [WATCH_LATER_ID]);
+      mergedPlaylists = filterValidPlaylists(discovered);
+      nextPlaylistVideos = {};
+    } else {
+      mergedPlaylists = mergePlaylists(current.availablePlaylists, discovered);
+      nextPlaylistVideos = { ...(current.playlistVideos || {}) };
+    }
+
     let anyLoggedOut = discoveryLoggedOut;
     let successfulFetches = 0;
     let failedFetches = 0;
     let loggedOutFetches = 0;
+    const baselineCount = switchedDuringSync ? 0 : existingCount;
 
     if (selectedIds.length > 0) {
       const fetched = await runWithConcurrency(selectedIds, SYNC_CONCURRENCY, async (playlistId) => {
@@ -169,14 +379,16 @@ async function executeSync() {
           syncStatus: {
             state: 'syncing',
             message: `Syncing "${title}"...`,
-            count: existingCount,
+            count: baselineCount,
           },
         });
-        const res = await fetchPlaylistVideoIds(playlistId);
+        const res = await fetchPlaylistVideoIds(playlistId, {
+          preferredTabId: discoveryTabId,
+          expectedAccountKey: activeAccountKey,
+        });
         return { playlistId, ...res };
       });
 
-      const countUpdates = new Map();
       for (const item of fetched) {
         if (item.loggedOut) anyLoggedOut = true;
         if (item.ok) {
@@ -185,31 +397,72 @@ async function executeSync() {
           } else {
             successfulFetches++;
             nextPlaylistVideos[item.playlistId] = item.videoIds;
-            countUpdates.set(item.playlistId, item.videoIds.length);
           }
         } else {
           failedFetches++;
         }
       }
-
-      if (countUpdates.size > 0) {
-        mergedPlaylists = mergedPlaylists.map((pl) => (
-          countUpdates.has(pl.id)
-            ? { ...pl, count: countUpdates.get(pl.id) }
-            : pl
-        ));
-      }
     }
 
-    // Re-read latest selectedPlaylistIds so mid-sync checkbox toggles are respected
-    const latest = await getSettings(['selectedPlaylistIds']);
-    const latestSelectedIds = Array.from(
-      new Set(
-        latest.selectedPlaylistIds
-          .map(normalizePlaylistId)
-          .filter((id) => Boolean(id) && isValidPlaylistId(id)),
-      ),
-    );
+    mergedPlaylists = applySyncedPlaylistCounts(mergedPlaylists, nextPlaylistVideos);
+
+    // Re-read latest settings so mid-sync checkbox toggles or account switches are respected
+    const latest = await getSettings([
+      'selectedPlaylistIds',
+      'lastAccountKey',
+      'accountSelections',
+      'syncStatus',
+    ]);
+
+    const divergedAccount = switchedDuringSync
+      ? Boolean(
+          latest.lastAccountKey
+          && latest.lastAccountKey !== current.lastAccountKey
+          && latest.lastAccountKey !== activeAccountKey,
+        )
+      : Boolean(
+          (latest.lastAccountKey && activeAccountKey && latest.lastAccountKey !== activeAccountKey)
+          || (latest.lastAccountKey && !activeAccountKey && latest.lastAccountKey !== current.lastAccountKey),
+        );
+    if (divergedAccount) {
+      if (!pendingResync && latest.syncStatus?.state === 'syncing') {
+        await setSettings({
+          syncStatus: latest.lastAccountKey === 'signed_out'
+            ? { state: 'signed_out', message: 'Sign in to YouTube to sync your playlists', count: 0 }
+            : { state: 'idle', message: '', count: 0 },
+        });
+      }
+      return { success: false, state: 'aborted' };
+    }
+
+    const latestSelectedIds = switchedDuringSync && latest.lastAccountKey === current.lastAccountKey
+      ? selectedIds
+      : normalizeSelectedIds(latest.selectedPlaylistIds);
+
+    const mergedAccountSelections = {
+      ...(latest.accountSelections || {}),
+    };
+    if (switchedDuringSync && current.lastAccountKey !== 'signed_out') {
+      mergedAccountSelections[current.lastAccountKey] = nextAccountSelections[current.lastAccountKey];
+    }
+    if (activeAccountKey && activeAccountKey !== 'signed_out') {
+      mergedAccountSelections[activeAccountKey] = latestSelectedIds;
+    }
+
+    const accountStateUpdates = {};
+    if (activeAccountKey) {
+      accountStateUpdates.lastAccountKey = activeAccountKey;
+    }
+    if (switchedDuringSync || (activeAccountKey && activeAccountKey !== 'signed_out')) {
+      accountStateUpdates.accountSelections = mergedAccountSelections;
+    }
+    if (switchedDuringSync) {
+      accountStateUpdates.selectedPlaylistIds = latestSelectedIds;
+      accountStateUpdates.playlistVideos = nextPlaylistVideos;
+      accountStateUpdates.hiddenVideoIds = [];
+      accountStateUpdates.hiddenVideoMap = {};
+      accountStateUpdates.lastSyncTime = null;
+    }
 
     const { hiddenVideoIds, hiddenVideoMap } = buildHiddenIndex(
       latestSelectedIds,
@@ -220,11 +473,12 @@ async function executeSync() {
     // Explicitly surface signed-out state when YouTube reports logged out and nothing synced
     if (anyLoggedOut && successfulFetches === 0 && (selectedIds.length === 0 || loggedOutFetches > 0)) {
       await setSettings({
+        ...accountStateUpdates,
         availablePlaylists: filterValidPlaylists(mergedPlaylists),
         syncStatus: {
           state: 'signed_out',
           message: 'Sign in to YouTube to sync your playlists',
-          count: existingCount,
+          count: baselineCount,
         },
       });
       return {
@@ -237,11 +491,12 @@ async function executeSync() {
     // If every selected playlist fetch failed (e.g., offline), keep prior index and report error
     if (selectedIds.length > 0 && successfulFetches === 0 && failedFetches > 0) {
       await setSettings({
+        ...accountStateUpdates,
         availablePlaylists: filterValidPlaylists(mergedPlaylists),
         syncStatus: {
           state: 'error',
           message: 'Could not reach YouTube. Check your connection.',
-          count: existingCount,
+          count: baselineCount,
         },
       });
       return {
@@ -263,6 +518,7 @@ async function executeSync() {
     }
 
     await setSettings({
+      ...accountStateUpdates,
       availablePlaylists: filterValidPlaylists(mergedPlaylists),
       playlistVideos: nextPlaylistVideos,
       hiddenVideoIds,
@@ -371,17 +627,23 @@ export async function updateSettings(partialSettings) {
   }
 
   if (partialSettings.selectedPlaylistIds !== undefined) {
-    const normalizedSelected = Array.from(
-      new Set(
-        (Array.isArray(partialSettings.selectedPlaylistIds) ? partialSettings.selectedPlaylistIds : [])
-          .map(normalizePlaylistId)
-          .filter((id) => Boolean(id) && isValidPlaylistId(id)),
-      ),
-    );
+    const normalizedSelected = normalizeSelectedIds(partialSettings.selectedPlaylistIds);
     updates.selectedPlaylistIds = normalizedSelected;
 
-    const current = await getSettings(['playlistVideos', 'availablePlaylists']);
+    const current = await getSettings([
+      'playlistVideos',
+      'availablePlaylists',
+      'lastAccountKey',
+      'accountSelections',
+    ]);
     const playlistVideos = current.playlistVideos || {};
+
+    if (current.lastAccountKey && current.lastAccountKey !== 'signed_out') {
+      updates.accountSelections = {
+        ...(current.accountSelections || {}),
+        [current.lastAccountKey]: normalizedSelected,
+      };
+    }
 
     // Recompute hidden index immediately from cached playlists
     const { hiddenVideoIds, hiddenVideoMap } = buildHiddenIndex(

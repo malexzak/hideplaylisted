@@ -44,13 +44,44 @@ export function isValidPlaylistId(id) {
 }
 
 /**
- * Parse a numeric video count from strings like "42 videos", "1,234 videos", or "42".
+ * Parse a numeric video count from strings like "42 videos", "1,234 videos", "2.0K videos", or "42".
  */
 export function parseVideoCount(value) {
   if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
     return Math.floor(value);
   }
   if (typeof value !== 'string') return null;
+
+  const abbrevMatch = value.match(
+    /(?<![\p{L}\p{N}])(\d+(?:[.,]\d+)?)\s*(?:(млрд\.?|млн\.?|тыс\.?|tis\.?|tys\.?|tsd\.?|mld\.?|mrd\.?|mio\.?|mln\.?|mil\.?|[kmb])(?![\p{L}\p{N}])|(万|만))/iu,
+  );
+  if (abbrevMatch) {
+    const num = Number.parseFloat(abbrevMatch[1].replace(',', '.'));
+    const rawUnit = (abbrevMatch[2] || abbrevMatch[3]).toLowerCase();
+    const multipliers = {
+      k: 1e3,
+      tis: 1e3,
+      tys: 1e3,
+      tsd: 1e3,
+      тыс: 1e3,
+      mil: 1e3,
+      万: 1e4,
+      만: 1e4,
+      m: 1e6,
+      'mil.': 1e6,
+      mio: 1e6,
+      mln: 1e6,
+      млн: 1e6,
+      b: 1e9,
+      mld: 1e9,
+      mrd: 1e9,
+      млрд: 1e9,
+    };
+    const multiplier = multipliers[rawUnit] ?? multipliers[rawUnit.replace(/\.$/, '')];
+    if (Number.isFinite(num) && num >= 0 && multiplier) {
+      return Math.round(num * multiplier);
+    }
+  }
 
   const match = value.replace(/[\s,.\u00a0]/g, '').match(/(\d+)/);
   if (!match) return null;
