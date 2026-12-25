@@ -28,6 +28,8 @@ A lightweight, zero-dependency browser extension for Chrome, Firefox, and Chromi
 2. Click **Load Temporary Add-on...**.
 3. Select `manifest.firefox.json` (or copy `manifest.firefox.json` to `manifest.json`).
 
+Alternatively, Firefox users can simply add it as an extension from the [Mozilla Add-ons](https://addons.mozilla.org/addon/youtube-playlist-video-hider/) store.
+
 ## Usage
 
 1. Click the extension icon in your browser toolbar to open the popup.
