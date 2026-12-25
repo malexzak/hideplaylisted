@@ -7,143 +7,297 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
+  <!-- Shared Y2K Crystal/Tango/Silk multi-tone SVG gradient definitions -->
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="y2k-clock-rim" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#8ec1fa" />
+        <stop offset="48%" stop-color="#3a74c4" />
+        <stop offset="100%" stop-color="#1b427a" />
+      </linearGradient>
+      <radialGradient id="y2k-clock-face" cx="42%" cy="30%" r="72%">
+        <stop offset="0%" stop-color="#ffffff" />
+        <stop offset="70%" stop-color="#eaf2fc" />
+        <stop offset="100%" stop-color="#c3d4ea" />
+      </radialGradient>
+      <linearGradient id="y2k-sheet-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff" />
+        <stop offset="100%" stop-color="#dce6f4" />
+      </linearGradient>
+      <linearGradient id="y2k-sheet-fold" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#f7faff" />
+        <stop offset="100%" stop-color="#b6c7df" />
+      </linearGradient>
+      <linearGradient id="y2k-play-blue" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#78b8ff" />
+        <stop offset="52%" stop-color="#2970cc" />
+        <stop offset="100%" stop-color="#16468a" />
+      </linearGradient>
+      <linearGradient id="y2k-green-arrow" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#a8f078" />
+        <stop offset="48%" stop-color="#52b82a" />
+        <stop offset="100%" stop-color="#2c7a12" />
+      </linearGradient>
+      <linearGradient id="y2k-eye-sclera" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#d8e3f2" />
+        <stop offset="35%" stop-color="#ffffff" />
+        <stop offset="100%" stop-color="#dbe6f5" />
+      </linearGradient>
+      <radialGradient id="y2k-eye-iris" cx="42%" cy="34%" r="65%">
+        <stop offset="0%" stop-color="#85d1ff" />
+        <stop offset="52%" stop-color="#2876cf" />
+        <stop offset="100%" stop-color="#123a73" />
+      </radialGradient>
+      <linearGradient id="y2k-red-slash" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#ff697a" />
+        <stop offset="50%" stop-color="#d9162e" />
+        <stop offset="100%" stop-color="#8a0717" />
+      </linearGradient>
+      <radialGradient id="y2k-lens-glass" cx="35%" cy="30%" r="70%">
+        <stop offset="0%" stop-color="#ffffff" />
+        <stop offset="45%" stop-color="#b6e2ff" />
+        <stop offset="100%" stop-color="#4e97db" />
+      </radialGradient>
+      <linearGradient id="y2k-handle-wood" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#d6a56d" />
+        <stop offset="55%" stop-color="#9e6632" />
+        <stop offset="100%" stop-color="#613a18" />
+      </linearGradient>
+      <linearGradient id="y2k-sync-arrow" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#ffffff" />
+        <stop offset="55%" stop-color="#dcecff" />
+        <stop offset="100%" stop-color="#9ac2f2" />
+      </linearGradient>
+      <linearGradient id="y2k-film-slate" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#6b82a1" />
+        <stop offset="52%" stop-color="#3a506e" />
+        <stop offset="100%" stop-color="#24344a" />
+      </linearGradient>
+      <radialGradient id="y2k-info-orb" cx="38%" cy="30%" r="72%">
+        <stop offset="0%" stop-color="#8ac4ff" />
+        <stop offset="52%" stop-color="#2b74cc" />
+        <stop offset="100%" stop-color="#164585" />
+      </radialGradient>
+      <linearGradient id="y2k-warn-tri" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#fff099" />
+        <stop offset="52%" stop-color="#f2a918" />
+        <stop offset="100%" stop-color="#c47604" />
+      </linearGradient>
+      <linearGradient id="y2k-sand" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#f7dc84" />
+        <stop offset="100%" stop-color="#c98c24" />
+      </linearGradient>
+    </defs>
+  </svg>
+
   <div class="app" id="app">
-    <!-- Header -->
+    <!-- Classic Glossy Desktop Window Titlebar -->
     <header class="header">
       <div class="brand">
-        <img src="../../icons/icon48.png" alt="" class="logo" width="32" height="32">
-        <div class="brand-text">
-          <div class="brand-title-row">
-            <h1>Playlist Hider</h1>
-            <span class="version-pill" id="version-pill">v1.1.0</span>
-          </div>
-          <p class="brand-subtitle">YouTube homepage filter</p>
+        <img src="../../icons/icon32.png" srcset="../../icons/icon32.png 1x, ../../icons/icon48.png 2x" alt="" class="logo" width="20" height="20">
+        <div class="brand-title-row">
+          <h1>Playlist Hider</h1>
+          <span class="version-pill" id="version-pill">v1.1.0</span>
         </div>
       </div>
 
       <label class="switch" title="Toggle filtering on or off">
         <input type="checkbox" id="master-toggle" aria-label="Enable YouTube Playlist Hider" checked>
         <span class="switch-track" aria-hidden="true">
-          <span class="switch-thumb"></span>
+          <svg class="switch-power-icon" width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+            <path d="M4.6 4.4 A5.2 5.2 0 1 0 11.4 4.4" />
+            <line x1="8" y1="1.8" x2="8" y2="7.6" />
+          </svg>
+          <span class="switch-state switch-state-on">ON</span>
+          <span class="switch-state switch-state-off">OFF</span>
         </span>
       </label>
     </header>
 
-    <!-- Paused Banner -->
-    <div class="paused-banner" id="paused-banner" hidden>
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="6" y="4" width="4" height="16" rx="1"></rect>
-        <rect x="14" y="4" width="4" height="16" rx="1"></rect>
-      </svg>
-      <span>Filtering is paused — videos shown normally</span>
+    <!-- Main Utility Workspace -->
+    <div class="workspace">
+      <!-- Classic Desktop Properties / Statistics GroupBox -->
+      <section class="metrics-card groupbox" aria-label="Filter summary">
+        <div class="metrics-table">
+          <div class="metric-row">
+            <span class="metric-key">
+              <svg class="metric-icon" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="1.2" y="2.6" width="13.6" height="10.8" rx="1.4" fill="url(#y2k-film-slate)" stroke="#1b2b40" stroke-width="0.9" />
+                <rect x="2.4" y="3.8" width="1.6" height="1.5" rx="0.3" fill="#e8eff7" />
+                <rect x="2.4" y="7.25" width="1.6" height="1.5" rx="0.3" fill="#e8eff7" />
+                <rect x="2.4" y="10.7" width="1.6" height="1.5" rx="0.3" fill="#e8eff7" />
+                <rect x="12" y="3.8" width="1.6" height="1.5" rx="0.3" fill="#e8eff7" />
+                <rect x="12" y="7.25" width="1.6" height="1.5" rx="0.3" fill="#e8eff7" />
+                <rect x="12" y="10.7" width="1.6" height="1.5" rx="0.3" fill="#e8eff7" />
+                <rect x="4.8" y="4.1" width="6.4" height="7.8" rx="0.6" fill="url(#y2k-lens-glass)" stroke="#1b2b40" stroke-width="0.7" />
+                <polygon points="6.9,5.8 10.1,8 6.9,10.2" fill="#1b427a" />
+              </svg>
+              <span class="metric-label">Tracked videos</span>
+            </span>
+            <span class="metric-val">
+              <span class="metric-value" id="hidden-count">0</span>
+            </span>
+          </div>
+          <div class="metric-row">
+            <span class="metric-key">
+              <svg class="metric-icon" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M2.2 1.6 H9.6 L12.6 4.6 V14.2 H2.2 Z" fill="url(#y2k-sheet-bg)" stroke="#6f8096" stroke-width="0.95" stroke-linejoin="round" />
+                <path d="M9.6 1.6 V4.6 H12.6 Z" fill="url(#y2k-sheet-fold)" stroke="#6f8096" stroke-width="0.8" stroke-linejoin="round" />
+                <line x1="4.0" y1="6.1" x2="10.4" y2="6.1" stroke="#5b718f" stroke-width="1.15" stroke-linecap="round" />
+                <line x1="4.0" y1="8.6" x2="9.0" y2="8.6" stroke="#5b718f" stroke-width="1.15" stroke-linecap="round" />
+                <line x1="4.0" y1="11.1" x2="7.4" y2="11.1" stroke="#5b718f" stroke-width="1.15" stroke-linecap="round" />
+                <circle cx="11.9" cy="11.9" r="3.4" fill="url(#y2k-green-arrow)" stroke="#1e590c" stroke-width="0.85" />
+                <polyline points="10.2,11.9 11.4,13.1 13.7,10.7" fill="none" stroke="#ffffff" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+              <span class="metric-label">Active playlists</span>
+            </span>
+            <span class="metric-val">
+              <span class="metric-value" id="active-playlist-count">1 <span class="metric-total">/ 1</span></span>
+            </span>
+          </div>
+        </div>
+
+        <div class="tab-chip" id="tab-chip" hidden>
+          <svg class="tab-chip-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.7" fill="url(#y2k-info-orb)" stroke="#143c73" stroke-width="0.95" />
+            <ellipse cx="8" cy="4.6" rx="4.1" ry="1.9" fill="#d9ecff" fill-opacity="0.58" />
+            <circle cx="8" cy="4.8" r="1.05" fill="#ffffff" />
+            <rect x="7" y="6.9" width="2" height="4.9" rx="0.6" fill="#ffffff" />
+          </svg>
+          <span id="tab-chip-text">0 hidden on this tab</span>
+        </div>
+      </section>
+
+      <!-- Main Controls -->
+      <main class="content">
+        <!-- Playlists GroupBox -->
+        <section class="section groupbox" aria-labelledby="playlists-heading">
+          <div class="section-header">
+            <div class="section-title-group">
+              <h2 id="playlists-heading">Playlists</h2>
+              <span class="count-chip" id="selected-chip">1 selected</span>
+            </div>
+            <button type="button" id="btn-refresh-playlists" class="icon-btn" title="Discover playlists from YouTube" aria-label="Refresh playlists">
+              <svg class="refresh-icon" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M12.9 6.6A5.2 5.2 0 1 0 13 9.7" fill="none" stroke="#1e590c" stroke-width="3.2" stroke-linecap="round" />
+                <path d="M12.9 6.6A5.2 5.2 0 1 0 13 9.7" fill="none" stroke="url(#y2k-green-arrow)" stroke-width="1.9" stroke-linecap="round" />
+                <polygon points="10.2,2.2 14.8,6.7 9.4,7.4" fill="url(#y2k-green-arrow)" stroke="#1e590c" stroke-width="0.9" stroke-linejoin="round" />
+                <circle cx="5.2" cy="4.4" r="0.9" fill="#e9ffcf" fill-opacity="0.7" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="search-wrap" id="search-wrap" hidden>
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <line x1="9.8" y1="9.8" x2="14.2" y2="14.2" stroke="#42260d" stroke-width="3.4" stroke-linecap="round" />
+              <line x1="9.8" y1="9.8" x2="14.2" y2="14.2" stroke="url(#y2k-handle-wood)" stroke-width="2" stroke-linecap="round" />
+              <circle cx="6.7" cy="6.7" r="4.8" fill="url(#y2k-lens-glass)" stroke="#2c5787" stroke-width="1.3" />
+              <ellipse cx="5.3" cy="5.0" rx="1.8" ry="1.1" transform="rotate(-28 5.3 5.0)" fill="#ffffff" fill-opacity="0.88" />
+            </svg>
+            <input type="search" id="playlist-search" class="search-input" placeholder="Filter playlists..." aria-label="Filter playlists" autocomplete="off">
+            <button type="button" id="btn-clear-search" class="search-clear" title="Clear filter" aria-label="Clear filter" hidden>
+              <svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.5" fill="url(#y2k-red-slash)" stroke="#6e0714" stroke-width="1.1" />
+                <ellipse cx="8" cy="4.7" rx="3.8" ry="1.6" fill="#ffd9de" fill-opacity="0.55" />
+                <path d="M5.4 5.4L10.6 10.6M10.6 5.4L5.4 10.6" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="playlist-list" id="playlist-list" role="group" aria-label="Available playlists">
+            <div class="playlist-empty">Loading playlists…</div>
+          </div>
+        </section>
+
+        <!-- Display Mode GroupBox -->
+        <section class="settings-card groupbox" aria-label="Display preferences">
+          <div class="setting-block">
+            <span class="setting-label" id="display-mode-label">Display mode</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="display-mode-label">
+              <label class="segment">
+                <input type="radio" name="hideMode" value="hide" checked>
+                <span class="segment-pill">
+                  <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M1.3 8Q8 2.3 14.7 8Q8 13.7 1.3 8Z" fill="url(#y2k-eye-sclera)" stroke="#3e5573" stroke-width="1.1" stroke-linejoin="round" />
+                    <circle cx="8" cy="8" r="3" fill="url(#y2k-eye-iris)" stroke="#1a4073" stroke-width="0.7" />
+                    <circle cx="8" cy="8" r="1.2" fill="#0d1e36" />
+                    <circle cx="7" cy="7" r="0.75" fill="#ffffff" />
+                    <line x1="2.4" y1="13.4" x2="13.6" y2="2.6" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+                    <line x1="2.4" y1="13.4" x2="13.6" y2="2.6" stroke="url(#y2k-red-slash)" stroke-width="1.9" stroke-linecap="round" />
+                  </svg>
+                  <span>Hide</span>
+                </span>
+              </label>
+              <label class="segment">
+                <input type="radio" name="hideMode" value="dim">
+                <span class="segment-pill">
+                  <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M1.3 8Q8 2.3 14.7 8Q8 13.7 1.3 8Z" fill="url(#y2k-eye-sclera)" stroke="#3e5573" stroke-width="1.1" stroke-linejoin="round" />
+                    <circle cx="8" cy="8" r="3.2" fill="url(#y2k-eye-iris)" stroke="#1a4073" stroke-width="0.7" />
+                    <circle cx="8" cy="8" r="1.35" fill="#0d1e36" />
+                    <circle cx="6.9" cy="6.9" r="0.85" fill="#ffffff" />
+                  </svg>
+                  <span>Dim</span>
+                </span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Primary Action Footer -->
+      <footer class="footer">
+        <button type="button" id="btn-sync-now" class="btn-sync">
+          <svg class="sync-icon" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M13 7A5.2 5.2 0 0 0 3.7 5.1" fill="none" stroke="#12356b" stroke-width="3" stroke-linecap="round" />
+            <path d="M13 7A5.2 5.2 0 0 0 3.7 5.1" fill="none" stroke="url(#y2k-sync-arrow)" stroke-width="1.7" stroke-linecap="round" />
+            <polygon points="10.8,2.7 14.4,6.9 9.8,7.4" fill="url(#y2k-sync-arrow)" stroke="#12356b" stroke-width="0.8" stroke-linejoin="round" />
+            <path d="M3 9A5.2 5.2 0 0 0 12.3 10.9" fill="none" stroke="#12356b" stroke-width="3" stroke-linecap="round" />
+            <path d="M3 9A5.2 5.2 0 0 0 12.3 10.9" fill="none" stroke="url(#y2k-sync-arrow)" stroke-width="1.7" stroke-linecap="round" />
+            <polygon points="5.2,13.3 1.6,9.1 6.2,8.6" fill="url(#y2k-sync-arrow)" stroke="#12356b" stroke-width="0.8" stroke-linejoin="round" />
+          </svg>
+          <span id="sync-btn-label">Sync Now</span>
+        </button>
+      </footer>
     </div>
 
-    <!-- Hero Metrics & Status Card -->
-    <section class="metrics-card" aria-label="Filter summary">
-      <div class="metrics-grid">
-        <div class="metric">
-          <span class="metric-value" id="hidden-count">0</span>
-          <span class="metric-label">Tracked videos</span>
-        </div>
-        <div class="metric-divider" aria-hidden="true"></div>
-        <div class="metric">
-          <span class="metric-value" id="active-playlist-count">1 <span class="metric-total">/ 1</span></span>
-          <span class="metric-label">Active playlists</span>
-        </div>
-      </div>
-
-      <div class="tab-chip" id="tab-chip" hidden>
-        <span class="tab-chip-dot" aria-hidden="true"></span>
-        <span id="tab-chip-text">0 hidden on this tab</span>
-      </div>
-
-      <div class="status-bar" aria-live="polite">
-        <span class="status-dot" id="status-dot" aria-hidden="true"></span>
+    <!-- Classic Sunken Two-Pane Desktop Status Bar -->
+    <div class="status-bar" aria-live="polite">
+      <div class="status-pane status-pane-main">
+        <span class="status-dot" id="status-dot" aria-hidden="true">
+          <!-- Idle: classic Silk/Tango green checkmark -->
+          <svg class="status-icon status-icon-idle" width="14" height="14" viewBox="0 0 16 16">
+            <path d="M2.6 8.3 L6.3 12.1 L13.4 3.9" fill="none" stroke="#1b540a" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M2.6 8.3 L6.3 12.1 L13.4 3.9" fill="none" stroke="url(#y2k-green-arrow)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <!-- Syncing: classic Windows/KDE 3 mini hourglass -->
+          <svg class="status-icon status-icon-syncing" width="14" height="14" viewBox="0 0 16 16">
+            <path d="M4.2 2.8 H11.8 V4.2 L9.0 7.7 V8.3 L11.8 11.8 V13.2 H4.2 V11.8 L7.0 8.3 V7.7 L4.2 4.2 Z" fill="url(#y2k-lens-glass)" stroke="#3f5a78" stroke-width="0.9" stroke-linejoin="round" />
+            <polygon points="5.3,4.2 10.7,4.2 8.2,7.1 7.8,7.1" fill="url(#y2k-sand)" />
+            <polygon points="5.3,12.2 10.7,12.2 8.5,10.0 7.5,10.0" fill="url(#y2k-sand)" />
+            <line x1="8" y1="7.5" x2="8" y2="10.2" stroke="#c98c24" stroke-width="0.9" />
+            <rect x="2.9" y="1.6" width="10.2" height="1.8" rx="0.5" fill="url(#y2k-handle-wood)" stroke="#42260d" stroke-width="0.8" />
+            <rect x="2.9" y="12.6" width="10.2" height="1.8" rx="0.5" fill="url(#y2k-handle-wood)" stroke="#42260d" stroke-width="0.8" />
+          </svg>
+          <!-- Signed out / Warning: classic Win2k/XP/GNOME 2 warning triangle -->
+          <svg class="status-icon status-icon-warn" width="14" height="14" viewBox="0 0 16 16">
+            <path d="M8 1.6 L14.6 13.6 H1.4 Z" fill="url(#y2k-warn-tri)" stroke="#7a4902" stroke-width="1" stroke-linejoin="round" />
+            <path d="M8 3.2 L13.1 12.6 H2.9 Z" fill="none" stroke="#fff6bf" stroke-opacity="0.7" stroke-width="0.8" stroke-linejoin="round" />
+            <rect x="7.1" y="5.7" width="1.8" height="4.2" rx="0.6" fill="#402400" />
+            <circle cx="8" cy="11.6" r="1" fill="#402400" />
+          </svg>
+          <!-- Error: classic Silk bold red cross -->
+          <svg class="status-icon status-icon-error" width="14" height="14" viewBox="0 0 16 16">
+            <path d="M3.6 3.6 L12.4 12.4 M12.4 3.6 L3.6 12.4" fill="none" stroke="#6e0714" stroke-width="3.7" stroke-linecap="round" />
+            <path d="M3.6 3.6 L12.4 12.4 M12.4 3.6 L3.6 12.4" fill="none" stroke="url(#y2k-red-slash)" stroke-width="2" stroke-linecap="round" />
+          </svg>
+        </span>
         <span class="status-text" id="status-text">Ready</span>
+      </div>
+      <div class="status-pane status-pane-sync">
         <span class="last-sync" id="last-sync">Never synced</span>
       </div>
-    </section>
-
-    <!-- Main Controls -->
-    <main class="content">
-      <!-- Playlists Section -->
-      <section class="section" aria-labelledby="playlists-heading">
-        <div class="section-header">
-          <div class="section-title-group">
-            <h2 id="playlists-heading">Playlists</h2>
-            <span class="count-chip" id="selected-chip">1 selected</span>
-          </div>
-          <button type="button" id="btn-refresh-playlists" class="icon-btn" title="Discover playlists from YouTube" aria-label="Refresh playlists">
-            <svg class="refresh-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
-              <polyline points="21 3 21 9 15 9"></polyline>
-            </svg>
-          </button>
-        </div>
-
-        <div class="search-wrap" id="search-wrap" hidden>
-          <svg class="search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"></circle>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-          </svg>
-          <input type="search" id="playlist-search" class="search-input" placeholder="Filter playlists..." aria-label="Filter playlists" autocomplete="off">
-          <button type="button" id="btn-clear-search" class="search-clear" title="Clear filter" aria-label="Clear filter" hidden>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>
-        </div>
-
-        <div class="playlist-list" id="playlist-list" role="group" aria-label="Available playlists">
-          <div class="playlist-empty">Loading playlists…</div>
-        </div>
-      </section>
-
-      <!-- Display Card -->
-      <section class="settings-card" aria-label="Display preferences">
-        <div class="setting-block">
-          <span class="setting-label" id="display-mode-label">Display mode</span>
-          <div class="segmented" role="radiogroup" aria-labelledby="display-mode-label">
-            <label class="segment">
-              <input type="radio" name="hideMode" value="hide" checked>
-              <span class="segment-pill">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-5.94"></path>
-                  <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19"></path>
-                  <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24"></path>
-                  <line x1="1" y1="1" x2="23" y2="23"></line>
-                </svg>
-                <span>Hide</span>
-              </span>
-            </label>
-            <label class="segment">
-              <input type="radio" name="hideMode" value="dim">
-              <span class="segment-pill">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"></path>
-                  <circle cx="12" cy="12" r="3"></circle>
-                </svg>
-                <span>Dim</span>
-              </span>
-            </label>
-          </div>
-        </div>
-      </section>
-    </main>
-
-    <!-- Primary CTA -->
-    <footer class="footer">
-      <button type="button" id="btn-sync-now" class="btn-sync">
-        <svg class="sync-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M21 12a9 9 0 0 1-15.36 6.36L3 16"></path>
-          <polyline points="3 21 3 16 8 16"></polyline>
-          <path d="M3 12a9 9 0 0 1 15.36-6.36L21 8"></path>
-          <polyline points="16 8 21 8 21 3"></polyline>
-        </svg>
-        <span id="sync-btn-label">Sync Now</span>
-      </button>
-    </footer>
+    </div>
   </div>
 
   <script type="module" src="popup.js"></script>

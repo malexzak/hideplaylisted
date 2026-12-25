@@ -1,16 +1,16 @@
 # YouTube Playlist Hider
 
-A lightweight, zero-dependency browser extension for Chrome, Firefox, and Chromium-based browsers that hides or dims YouTube homepage video recommendations if they are already in your Watch Later list or selected custom playlists.
+A lightweight, zero-dependency browser extension for Chrome, Firefox, and Chromium-based browsers that hides or dims YouTube homepage video recommendations if they are already in your Watch Later list or selected custom playlists. It's just a little thing I made for my girlfriend, but it might be useful to someone else as well.
 
 ![Playlist Hider Popup](assets/screenshot.png)
 
 ## Features
 
 - **Homepage-only filtering**: Hides or dims matching video cards strictly on the YouTube home feed—channel pages, search results, and subscriptions are never altered.
-- **Custom playlist support**: Choose Watch Later and any of your saved playlists directly from the popup, with live video counts and instant search when you have more than 5 playlists.
-- **Instant & smart sync**: Detects Watch Later and playlist changes immediately while browsing YouTube, and quietly refreshes stale caches when you visit YouTube Home, return to the tab, or open the popup—no polling timer needed.
+- **Custom playlist support**: Choose Watch Later and any of your saved playlists directly from the popup.
+- **Instant & smart sync**: Detects Watch Later and playlist changes immediately while browsing YouTube, and quietly refreshes stale caches when you visit YouTube Home, return to the tab, or open the popup (in case you playlisted a video another device).
 - **Hide or Dim mode**: Remove matching cards completely (reflowing the grid cleanly with no blank gaps) or dim them with a crisp overlay pill showing which playlist matched.
-- **Live tab stats & clear status**: Displays how many videos are currently hidden/dimmed on the active YouTube Home tab, plus clear signed-out and error messaging.
+- **Live tab stats & clear status**: Displays how many videos are currently hidden/dimmed on the active YouTube Home tab.
 - **Zero setup**: Runs entirely client-side using your existing YouTube web session—no API keys, OAuth setup, or build step required.
 
 ## Installation
@@ -45,7 +45,7 @@ src/
   shared/               Constants, playlist utilities, and storage wrappers
   background/           YouTube parser, sync coordinator, and service worker entry
   content/              Homepage card scanner, Watch Later watcher, and scoped CSS
-  popup/                Dark Studio popup UI and controller
+  popup/                popup UI and controller
 ```
 
 ## License

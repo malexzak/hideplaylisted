@@ -17,7 +17,6 @@ const els = {
   app: document.getElementById('app'),
   versionPill: document.getElementById('version-pill'),
   masterToggle: document.getElementById('master-toggle'),
-  pausedBanner: document.getElementById('paused-banner'),
   hiddenCount: document.getElementById('hidden-count'),
   activePlaylistCount: document.getElementById('active-playlist-count'),
   tabChip: document.getElementById('tab-chip'),
@@ -259,7 +258,6 @@ function handleStorageUpdates(changes) {
 
 function applyPausedState(enabled) {
   els.app.classList.toggle('app-paused', !enabled);
-  els.pausedBanner.hidden = enabled;
 }
 
 function updateMetrics(hiddenVideoIds, selectedIds, playlists) {
@@ -439,41 +437,108 @@ function renderPlaylistList(force) {
 }
 
 function createPlaylistGlyph(isWatchLater) {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('width', '14');
-  svg.setAttribute('height', '14');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
+  const makeEl = (tag, attrs) => {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      el.setAttribute(k, v);
+    }
+    return el;
+  };
+
+  const svg = makeEl('svg', {
+    width: '16',
+    height: '16',
+    viewBox: '0 0 16 16',
+  });
 
   if (isWatchLater) {
-    const circle = document.createElementNS(SVG_NS, 'circle');
-    circle.setAttribute('cx', '12');
-    circle.setAttribute('cy', '12');
-    circle.setAttribute('r', '9');
-    const poly = document.createElementNS(SVG_NS, 'polyline');
-    poly.setAttribute('points', '12 7 12 12 15.5 14');
-    svg.appendChild(circle);
-    svg.appendChild(poly);
-  } else {
-    const paths = [
-      ['M4 6h16'],
-      ['M4 12h12'],
-      ['M4 18h8'],
+    // Glossy metallic-blue-rimmed analog clock (KDE Crystal / Tango style)
+    svg.appendChild(makeEl('circle', {
+      cx: '8', cy: '8', r: '6.9',
+      fill: 'url(#y2k-clock-rim)',
+      stroke: '#163a6e',
+      'stroke-width': '0.9',
+    }));
+    svg.appendChild(makeEl('circle', {
+      cx: '8', cy: '8', r: '5.1',
+      fill: 'url(#y2k-clock-face)',
+      stroke: '#6c95cc',
+      'stroke-width': '0.6',
+    }));
+    // Subtle top glass crescent highlight
+    svg.appendChild(makeEl('ellipse', {
+      cx: '8', cy: '4.6', rx: '3.6', ry: '1.6',
+      fill: '#ffffff',
+      'fill-opacity': '0.72',
+    }));
+    // 4 crisp hour ticks
+    const ticks = [
+      ['8', '3.5', '8', '4.5'],
+      ['8', '11.5', '8', '12.5'],
+      ['3.5', '8', '4.5', '8'],
+      ['11.5', '8', '12.5', '8'],
     ];
-    for (const [d] of paths) {
-      const path = document.createElementNS(SVG_NS, 'path');
-      path.setAttribute('d', d);
-      svg.appendChild(path);
+    for (const [x1, y1, x2, y2] of ticks) {
+      svg.appendChild(makeEl('line', {
+        x1, y1, x2, y2,
+        stroke: '#516c8f',
+        'stroke-width': '0.9',
+        'stroke-linecap': 'round',
+      }));
     }
-    const play = document.createElementNS(SVG_NS, 'polygon');
-    play.setAttribute('points', '16 14 21 17 16 20 16 14');
-    play.setAttribute('fill', 'currentColor');
-    play.setAttribute('stroke', 'none');
-    svg.appendChild(play);
+    // Navy clock hands
+    svg.appendChild(makeEl('polyline', {
+      points: '8,4.9 8,8 10.6,9.5',
+      fill: 'none',
+      stroke: '#183358',
+      'stroke-width': '1.35',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+    }));
+    // Tiny ruby center pin
+    svg.appendChild(makeEl('circle', {
+      cx: '8', cy: '8', r: '0.95',
+      fill: '#cf2137',
+    }));
+  } else {
+    // Dog-eared playlist document sheet with mini glossy cobalt play triangle
+    svg.appendChild(makeEl('path', {
+      d: 'M2.2 1.6 H9.6 L12.6 4.6 V14.2 H2.2 Z',
+      fill: 'url(#y2k-sheet-bg)',
+      stroke: '#6f8096',
+      'stroke-width': '0.95',
+      'stroke-linejoin': 'round',
+    }));
+    // Folded top-right corner
+    svg.appendChild(makeEl('path', {
+      d: 'M9.6 1.6 V4.6 H12.6 Z',
+      fill: 'url(#y2k-sheet-fold)',
+      stroke: '#6f8096',
+      'stroke-width': '0.8',
+      'stroke-linejoin': 'round',
+    }));
+    // 3 neat playlist track lines
+    const lines = [
+      ['4.0', '6.1', '10.6', '6.1'],
+      ['4.0', '8.6', '9.4', '8.6'],
+      ['4.0', '11.1', '7.6', '11.1'],
+    ];
+    for (const [x1, y1, x2, y2] of lines) {
+      svg.appendChild(makeEl('line', {
+        x1, y1, x2, y2,
+        stroke: '#5b718f',
+        'stroke-width': '1.15',
+        'stroke-linecap': 'round',
+      }));
+    }
+    // Glossy royal-blue mini play triangle badge in bottom-right corner
+    svg.appendChild(makeEl('polygon', {
+      points: '8.9,9.4 14.8,12.5 8.9,15.4',
+      fill: 'url(#y2k-play-blue)',
+      stroke: '#133a73',
+      'stroke-width': '0.85',
+      'stroke-linejoin': 'round',
+    }));
   }
 
   return svg;

@@ -1,46 +1,186 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#FF2947" />
-      <stop offset="55%" stop-color="#E11330" />
-      <stop offset="100%" stop-color="#B00821" />
-    </linearGradient>
-    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.34" />
-      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.08" />
-      <stop offset="100%" stop-color="#000000" stop-opacity="0.22" />
-    </linearGradient>
-    <linearGradient id="badgeBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#2B080F" />
-      <stop offset="100%" stop-color="#140407" />
-    </linearGradient>
-    <radialGradient id="topGlow" cx="30%" cy="15%" r="70%">
-      <stop offset="0%" stop-color="#FF6B81" stop-opacity="0.35" />
-      <stop offset="100%" stop-color="#FF2947" stop-opacity="0" />
+    <!-- Soft card drop shadow (radial/linear only, no SVG filters for Qt5Svg compatibility) -->
+    <radialGradient id="cardShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#0a1626" stop-opacity="0.34" />
+      <stop offset="68%" stop-color="#0a1626" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0a1626" stop-opacity="0" />
     </radialGradient>
+
+    <!-- Classic desktop window outer frame -->
+    <linearGradient id="frameGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5a7da8" />
+      <stop offset="50%" stop-color="#354f73" />
+      <stop offset="100%" stop-color="#223550" />
+    </linearGradient>
+
+    <!-- Window interior body -->
+    <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="58%" stop-color="#eef4fc" />
+      <stop offset="100%" stop-color="#cfddf0" />
+    </linearGradient>
+
+    <!-- Glossy cobalt titlebar (KDE Crystal / Windows XP-7 Luna/Aero) -->
+    <linearGradient id="titleGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#76b8fc" />
+      <stop offset="46%" stop-color="#3b82db" />
+      <stop offset="50%" stop-color="#1e57a8" />
+      <stop offset="86%" stop-color="#2d72cc" />
+      <stop offset="100%" stop-color="#4e94ec" />
+    </linearGradient>
+
+    <!-- Titlebar specular gloss strip -->
+    <linearGradient id="titleGloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.10" />
+    </linearGradient>
+
+    <!-- Window control dots -->
+    <linearGradient id="dotMin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7fbff" />
+      <stop offset="100%" stop-color="#9cb9de" />
+    </linearGradient>
+    <linearGradient id="dotMax" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f7fbff" />
+      <stop offset="100%" stop-color="#9cb9de" />
+    </linearGradient>
+    <linearGradient id="dotClose" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff9ea8" />
+      <stop offset="55%" stop-color="#e33648" />
+      <stop offset="100%" stop-color="#a81224" />
+    </linearGradient>
+
+    <!-- Playlist row play-arrow bullets -->
+    <linearGradient id="bulletGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#69aaf7" />
+      <stop offset="55%" stop-color="#2868bf" />
+      <stop offset="100%" stop-color="#1a4685" />
+    </linearGradient>
+
+    <!-- Recessed slate playlist bars -->
+    <linearGradient id="barGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2f4768" />
+      <stop offset="45%" stop-color="#47648c" />
+      <stop offset="100%" stop-color="#607ea8" />
+    </linearGradient>
+
+    <!-- Soft drop shadow under ruby orb -->
+    <radialGradient id="orbShadow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#14040a" stop-opacity="0.52" />
+      <stop offset="68%" stop-color="#14040a" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#14040a" stop-opacity="0" />
+    </radialGradient>
+
+    <!-- Glossy ruby-red glass orb -->
+    <radialGradient id="orbBody" cx="38%" cy="28%" r="72%" fx="34%" fy="24%">
+      <stop offset="0%" stop-color="#ff6d7e" />
+      <stop offset="32%" stop-color="#eb1d36" />
+      <stop offset="72%" stop-color="#b5081f" />
+      <stop offset="100%" stop-color="#6e0311" />
+    </radialGradient>
+
+    <!-- Upper-half Aqua/Crystal glass crescent -->
+    <linearGradient id="orbGloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.86" />
+      <stop offset="58%" stop-color="#ffdce1" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.02" />
+    </linearGradient>
+
+    <!-- Warm lower glass bounce -->
+    <linearGradient id="orbBounce" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff7a8b" stop-opacity="0" />
+      <stop offset="100%" stop-color="#ff9ca8" stop-opacity="0.48" />
+    </linearGradient>
+
+    <!-- Metallic dark garnet rim -->
+    <linearGradient id="orbRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8c0c1f" />
+      <stop offset="100%" stop-color="#45020b" />
+    </linearGradient>
   </defs>
 
-  <!-- Main rounded squircle -->
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#bg)" />
-  <rect x="6" y="6" width="116" height="116" rx="28" fill="url(#topGlow)" />
-  <rect x="7" y="7" width="114" height="114" rx="27" fill="none" stroke="url(#rim)" stroke-width="2" />
+  <!-- Soft shadow beneath desktop card -->
+  <ellipse cx="59" cy="111" rx="48" ry="8" fill="url(#cardShadow)" />
 
-  <!-- Playlist bars (nested cleanly around lower-right badge) -->
-  <rect x="24" y="29" width="78" height="12" rx="6" fill="#FFFFFF" />
-  <rect x="24" y="51" width="44" height="12" rx="6" fill="#FFFFFF" />
-  <rect x="24" y="73" width="26" height="12" rx="6" fill="#FFFFFF" />
+  <!-- Outer beveled desktop window frame -->
+  <rect x="8" y="8" width="96" height="98" rx="11" fill="url(#frameGrad)" />
 
-  <!-- Dark cutout ring around badge for strong separation -->
-  <circle cx="85" cy="84" r="28.5" fill="url(#bg)" />
-  <circle cx="85" cy="84" r="25.5" fill="url(#badgeBg)" stroke="#FF6B81" stroke-opacity="0.28" stroke-width="1.5" />
+  <!-- Window pearl-white interior -->
+  <rect x="11" y="11" width="90" height="92" rx="8.5" fill="url(#bodyGrad)" />
 
-  <!-- Eye-slash (hidden) glyph -->
+  <!-- Crisp inner white bevel border on body -->
+  <rect x="12" y="12" width="88" height="90" rx="7.5" fill="none" stroke="#ffffff" stroke-opacity="0.92" stroke-width="1.5" />
+
+  <!-- Glossy cobalt titlebar (explicit path with top rounded corners) -->
+  <path d="M 11 19.5 Q 11 11 19.5 11 L 92.5 11 Q 101 11 101 19.5 L 101 37 L 11 37 Z" fill="url(#titleGrad)" />
+
+  <!-- Titlebar top specular glass highlight -->
+  <path d="M 12.5 19.5 Q 12.5 12.5 19.5 12.5 L 92.5 12.5 Q 99.5 12.5 99.5 19.5 L 99.5 23 L 12.5 23 Z" fill="url(#titleGloss)" />
+
+  <!-- Subtle etched line under titlebar -->
+  <line x1="11" y1="37" x2="101" y2="37" stroke="#184382" stroke-width="1.6" />
+  <line x1="12" y1="38.6" x2="100" y2="38.6" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.2" />
+
+  <!-- Mini classic window titlebar stripe accent (left) -->
+  <rect x="19" y="21" width="26" height="6" rx="3" fill="#ffffff" fill-opacity="0.72" />
+
+  <!-- 3 classic mini window control dots (right) -->
+  <circle cx="71" cy="24" r="4.2" fill="url(#dotMin)" stroke="#163c73" stroke-width="1.1" />
+  <circle cx="81.5" cy="24" r="4.2" fill="url(#dotMax)" stroke="#163c73" stroke-width="1.1" />
+  <circle cx="92" cy="24" r="4.6" fill="url(#dotClose)" stroke="#5c0b16" stroke-width="1.1" />
+
+  <!-- Subtle horizontal row separators -->
+  <line x1="18" y1="61" x2="94" y2="61" stroke="#c3d3e8" stroke-width="1.4" />
+  <line x1="18" y1="79" x2="72" y2="79" stroke="#c3d3e8" stroke-width="1.4" />
+
+  <!-- Row 1 (full width, above badge) -->
+  <polygon points="20,44.5 20,57 31,50.75" fill="url(#bulletGrad)" stroke="#14396e" stroke-width="1.2" stroke-linejoin="round" />
+  <rect x="35.5" y="45.5" width="56" height="10.5" rx="3" fill="url(#barGrad)" />
+  <line x1="37" y1="54.5" x2="90" y2="54.5" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.1" />
+
+  <!-- Row 2 (clears lower-right orb) -->
+  <polygon points="20,63.5 20,76 31,69.75" fill="url(#bulletGrad)" stroke="#14396e" stroke-width="1.2" stroke-linejoin="round" />
+  <rect x="35.5" y="64.5" width="32" height="10.5" rx="3" fill="url(#barGrad)" />
+  <line x1="37" y1="73.5" x2="66" y2="73.5" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.1" />
+
+  <!-- Row 3 (short, clears lower-right orb) -->
+  <polygon points="20,82.5 20,95 31,88.75" fill="url(#bulletGrad)" stroke="#14396e" stroke-width="1.2" stroke-linejoin="round" />
+  <rect x="35.5" y="83.5" width="21" height="10.5" rx="3" fill="url(#barGrad)" />
+  <line x1="37" y1="92.5" x2="55" y2="92.5" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.1" />
+
+  <!-- Soft shadow beneath ruby orb -->
+  <circle cx="88" cy="91" r="37" fill="url(#orbShadow)" />
+
+  <!-- Glossy ruby-red glass orb badge -->
+  <circle cx="86" cy="86" r="33" fill="url(#orbBody)" stroke="url(#orbRim)" stroke-width="3" />
+
+  <!-- Inner glass rim bevel -->
+  <circle cx="86" cy="86" r="30.2" fill="none" stroke="#ff9aa6" stroke-opacity="0.52" stroke-width="1.6" />
+
+  <!-- Lower caustic bounce reflection inside orb -->
+  <path d="M 60 98 A 29 29 0 0 0 112 98 Q 86 112 60 98 Z" fill="url(#orbBounce)" />
+
+  <!-- Upper Aqua/Crystal specular glass crescent -->
+  <ellipse cx="86" cy="69" rx="23" ry="12.5" fill="url(#orbGloss)" />
+
+  <!-- Tiny sharp specular sparkle dot -->
+  <ellipse cx="72" cy="63" rx="6.5" ry="3.2" transform="rotate(-26 72 63)" fill="#ffffff" fill-opacity="0.72" />
+
+  <!-- Eye-slash drop shadow for embossed 3D contrast -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(0, 2.2)" opacity="0.42">
+    <path d="M 64.5 86 Q 86 65.5 107.5 86 Q 86 106.5 64.5 86 Z" stroke="#360208" stroke-width="6" />
+    <circle cx="86" cy="86" r="7.4" fill="#360208" stroke="none" />
+    <line x1="69" y1="103" x2="103" y2="69" stroke="#360208" stroke-width="6" />
+  </g>
+
+  <!-- Crisp foreground white crossed-out eye -->
   <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 68.5 84 Q 85 68.5 101.5 84 Q 85 99.5 68.5 84 Z" stroke="#FFFFFF" stroke-width="3.6" />
-    <circle cx="85" cy="84" r="4.6" fill="#FFFFFF" stroke="none" />
-    <!-- Dark cutout behind slash -->
-    <line x1="72" y1="97" x2="98" y2="71" stroke="#1E060A" stroke-width="8" />
-    <!-- Foreground slash -->
-    <line x1="72" y1="97" x2="98" y2="71" stroke="#FFFFFF" stroke-width="3.8" />
+    <path d="M 64.5 86 Q 86 65.5 107.5 86 Q 86 106.5 64.5 86 Z" stroke="#ffffff" stroke-width="5.2" />
+    <circle cx="86" cy="86" r="7.2" fill="#ffffff" stroke="none" />
+    <!-- Dark ruby cutout behind diagonal slash for unmistakable separation -->
+    <line x1="69" y1="103" x2="103" y2="69" stroke="#8c0618" stroke-width="8.5" />
+    <!-- Bold foreground white slash -->
+    <line x1="69" y1="103" x2="103" y2="69" stroke="#ffffff" stroke-width="5.2" />
   </g>
 </svg>
