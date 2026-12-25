@@ -1,0 +1,407 @@
+/**
+ * Concurrency-safe playlist sync coordinator and settings updater.
+ */
+
+import {
+  SYNC_STALE_MS,
+  VIDEO_ID_PATTERN,
+  WATCH_LATER_ID,
+  WATCH_LATER_TITLE,
+} from '../shared/constants.js';
+import {
+  buildHiddenIndex,
+  filterValidPlaylists,
+  getPlaylistTitle,
+  isValidPlaylistId,
+  mergePlaylists,
+  normalizePlaylistId,
+} from '../shared/playlists.js';
+import { getSettings, setSettings } from '../shared/storage.js';
+import { fetchPlaylistVideoIds, fetchUserPlaylists } from './youtube.js';
+
+const SYNC_CONCURRENCY = 3;
+
+let activeSyncPromise = null;
+let pendingResync = false;
+let debouncedTimer = null;
+let dirtyWhileDisabled = false;
+
+/**
+ * Trigger a background sync only when filtering is enabled, no sync is running,
+ * and cached data is missing or older than staleMs.
+ */
+export async function ensureFreshSync(staleMs = SYNC_STALE_MS) {
+  const { enabled, lastSyncTime, syncStatus, hiddenVideoIds } = await getSettings([
+    'enabled',
+    'lastSyncTime',
+    'syncStatus',
+    'hiddenVideoIds',
+  ]);
+
+  // Recover from a stale syncing state left behind if the service worker terminated mid-sync
+  if (!activeSyncPromise && syncStatus?.state === 'syncing') {
+    await setSettings({
+      syncStatus: {
+        state: 'idle',
+        message: '',
+        count: Array.isArray(hiddenVideoIds) ? hiddenVideoIds.length : 0,
+      },
+    });
+  }
+
+  if (!enabled) {
+    return { triggered: false, reason: 'disabled' };
+  }
+
+  if (activeSyncPromise) {
+    return { triggered: false, reason: 'already_syncing' };
+  }
+
+  if (!dirtyWhileDisabled) {
+    const lastMs = lastSyncTime ? Date.parse(lastSyncTime) : NaN;
+    const isFresh = Number.isFinite(lastMs) && (Date.now() - lastMs) < staleMs;
+    if (isFresh) {
+      return { triggered: false, reason: 'fresh' };
+    }
+  }
+
+  dirtyWhileDisabled = false;
+  syncPlaylists();
+  return { triggered: true };
+}
+
+/**
+ * Coalesce bursty sync triggers (e.g., rapid playlist edits) into a single sync run.
+ */
+export function triggerDebouncedSync(delayMs = 1800) {
+  if (debouncedTimer) clearTimeout(debouncedTimer);
+  debouncedTimer = setTimeout(async () => {
+    debouncedTimer = null;
+    const { enabled } = await getSettings(['enabled']);
+    if (!enabled) {
+      dirtyWhileDisabled = true;
+      return;
+    }
+    syncPlaylists();
+  }, delayMs);
+}
+
+/**
+ * Run a full sync across all selected playlists.
+ * Concurrent calls coalesce cleanly so storage writes never race.
+ */
+export function syncPlaylists() {
+  if (activeSyncPromise) {
+    pendingResync = true;
+    return activeSyncPromise;
+  }
+
+  activeSyncPromise = (async () => {
+    let lastResult;
+    do {
+      pendingResync = false;
+      lastResult = await executeSync();
+    } while (pendingResync);
+    return lastResult;
+  })().finally(() => {
+    activeSyncPromise = null;
+  });
+
+  return activeSyncPromise;
+}
+
+async function runWithConcurrency(items, limit, worker) {
+  const results = new Array(items.length);
+  let cursor = 0;
+
+  async function next() {
+    while (cursor < items.length) {
+      const index = cursor++;
+      results[index] = await worker(items[index], index);
+    }
+  }
+
+  const workers = Array.from({ length: Math.min(limit, items.length) }, () => next());
+  await Promise.all(workers);
+  return results;
+}
+
+async function executeSync() {
+  const current = await getSettings([
+    'selectedPlaylistIds',
+    'availablePlaylists',
+    'playlistVideos',
+    'hiddenVideoIds',
+  ]);
+
+  const existingCount = current.hiddenVideoIds.length;
+
+  await setSettings({
+    syncStatus: {
+      state: 'syncing',
+      message: 'Discovering playlists...',
+      count: existingCount,
+    },
+  });
+
+  try {
+    const selectedIds = Array.from(
+      new Set(
+        current.selectedPlaylistIds
+          .map(normalizePlaylistId)
+          .filter((id) => Boolean(id) && isValidPlaylistId(id)),
+      ),
+    );
+
+    const { playlists: discovered, loggedOut: discoveryLoggedOut } = await fetchUserPlaylists();
+    let mergedPlaylists = mergePlaylists(current.availablePlaylists, discovered);
+
+    const nextPlaylistVideos = { ...(current.playlistVideos || {}) };
+    let anyLoggedOut = discoveryLoggedOut;
+    let successfulFetches = 0;
+    let failedFetches = 0;
+    let loggedOutFetches = 0;
+
+    if (selectedIds.length > 0) {
+      const fetched = await runWithConcurrency(selectedIds, SYNC_CONCURRENCY, async (playlistId) => {
+        const title = getPlaylistTitle(playlistId, mergedPlaylists);
+        await setSettings({
+          syncStatus: {
+            state: 'syncing',
+            message: `Syncing "${title}"...`,
+            count: existingCount,
+          },
+        });
+        const res = await fetchPlaylistVideoIds(playlistId);
+        return { playlistId, ...res };
+      });
+
+      const countUpdates = new Map();
+      for (const item of fetched) {
+        if (item.loggedOut) anyLoggedOut = true;
+        if (item.ok) {
+          if (item.loggedOut && item.videoIds.length === 0) {
+            loggedOutFetches++;
+          } else {
+            successfulFetches++;
+            nextPlaylistVideos[item.playlistId] = item.videoIds;
+            countUpdates.set(item.playlistId, item.videoIds.length);
+          }
+        } else {
+          failedFetches++;
+        }
+      }
+
+      if (countUpdates.size > 0) {
+        mergedPlaylists = mergedPlaylists.map((pl) => (
+          countUpdates.has(pl.id)
+            ? { ...pl, count: countUpdates.get(pl.id) }
+            : pl
+        ));
+      }
+    }
+
+    // Re-read latest selectedPlaylistIds so mid-sync checkbox toggles are respected
+    const latest = await getSettings(['selectedPlaylistIds']);
+    const latestSelectedIds = Array.from(
+      new Set(
+        latest.selectedPlaylistIds
+          .map(normalizePlaylistId)
+          .filter((id) => Boolean(id) && isValidPlaylistId(id)),
+      ),
+    );
+
+    const { hiddenVideoIds, hiddenVideoMap } = buildHiddenIndex(
+      latestSelectedIds,
+      nextPlaylistVideos,
+      mergedPlaylists,
+    );
+
+    // Explicitly surface signed-out state when YouTube reports logged out and nothing synced
+    if (anyLoggedOut && successfulFetches === 0 && (selectedIds.length === 0 || loggedOutFetches > 0)) {
+      await setSettings({
+        availablePlaylists: filterValidPlaylists(mergedPlaylists),
+        syncStatus: {
+          state: 'signed_out',
+          message: 'Sign in to YouTube to sync your playlists',
+          count: existingCount,
+        },
+      });
+      return {
+        success: false,
+        state: 'signed_out',
+        error: 'Sign in to YouTube to sync your playlists',
+      };
+    }
+
+    // If every selected playlist fetch failed (e.g., offline), keep prior index and report error
+    if (selectedIds.length > 0 && successfulFetches === 0 && failedFetches > 0) {
+      await setSettings({
+        availablePlaylists: filterValidPlaylists(mergedPlaylists),
+        syncStatus: {
+          state: 'error',
+          message: 'Could not reach YouTube. Check your connection.',
+          count: existingCount,
+        },
+      });
+      return {
+        success: false,
+        state: 'error',
+        error: 'Could not reach YouTube. Check your connection.',
+      };
+    }
+
+    const syncTime = new Date().toISOString();
+    const videoLabel = `${hiddenVideoIds.length} video${hiddenVideoIds.length === 1 ? '' : 's'}`;
+    let message;
+    if (failedFetches > 0) {
+      message = `Synced ${videoLabel} (${failedFetches} playlist${failedFetches === 1 ? '' : 's'} failed)`;
+    } else if (loggedOutFetches > 0) {
+      message = `Synced ${videoLabel} (sign in for private playlists)`;
+    } else {
+      message = `Synced ${videoLabel}`;
+    }
+
+    await setSettings({
+      availablePlaylists: filterValidPlaylists(mergedPlaylists),
+      playlistVideos: nextPlaylistVideos,
+      hiddenVideoIds,
+      hiddenVideoMap,
+      lastSyncTime: syncTime,
+      syncStatus: {
+        state: 'idle',
+        message,
+        count: hiddenVideoIds.length,
+      },
+    });
+
+    return { success: true, count: hiddenVideoIds.length, lastSyncTime: syncTime };
+  } catch (err) {
+    const message = err?.message || 'Unexpected sync error';
+    await setSettings({
+      syncStatus: {
+        state: 'error',
+        message: `Sync failed: ${message}`,
+        count: existingCount,
+      },
+    });
+    return { success: false, state: 'error', error: message };
+  }
+}
+
+/**
+ * Optimistically apply a Watch Later add/remove locally, then trigger a debounced sync.
+ */
+export async function handleWatchLaterChange({ videoId, removed = false } = {}) {
+  const current = await getSettings([
+    'selectedPlaylistIds',
+    'availablePlaylists',
+    'playlistVideos',
+    'hiddenVideoMap',
+  ]);
+
+  if (!current.selectedPlaylistIds.includes(WATCH_LATER_ID)) {
+    return { skipped: true };
+  }
+
+  if (typeof videoId === 'string' && VIDEO_ID_PATTERN.test(videoId)) {
+    const nextPlaylistVideos = { ...(current.playlistVideos || {}) };
+    let wlList = Array.isArray(nextPlaylistVideos[WATCH_LATER_ID])
+      ? [...nextPlaylistVideos[WATCH_LATER_ID]]
+      : [];
+
+    // Seed WL list from legacy map if playlistVideos['WL'] isn't populated yet
+    if (wlList.length === 0 && current.hiddenVideoMap) {
+      for (const [id, info] of Object.entries(current.hiddenVideoMap)) {
+        if (info?.playlistId === WATCH_LATER_ID && VIDEO_ID_PATTERN.test(id)) {
+          wlList.push(id);
+        }
+      }
+    }
+
+    const wlSet = new Set(wlList);
+    if (removed) {
+      wlSet.delete(videoId);
+    } else {
+      wlSet.add(videoId);
+    }
+    nextPlaylistVideos[WATCH_LATER_ID] = Array.from(wlSet);
+
+    const nextPlaylists = (current.availablePlaylists || []).map((pl) => (
+      pl.id === WATCH_LATER_ID
+        ? { id: WATCH_LATER_ID, title: WATCH_LATER_TITLE, count: wlSet.size }
+        : pl
+    ));
+
+    const { hiddenVideoIds, hiddenVideoMap } = buildHiddenIndex(
+      current.selectedPlaylistIds,
+      nextPlaylistVideos,
+      nextPlaylists,
+    );
+
+    await setSettings({
+      availablePlaylists: filterValidPlaylists(nextPlaylists),
+      playlistVideos: nextPlaylistVideos,
+      hiddenVideoIds,
+      hiddenVideoMap,
+    });
+  }
+
+  triggerDebouncedSync(1800);
+  return { success: true };
+}
+
+/**
+ * Persist updated user settings and immediately apply derived side effects.
+ */
+export async function updateSettings(partialSettings) {
+  if (!partialSettings || typeof partialSettings !== 'object') {
+    return { success: false, error: 'Invalid settings payload' };
+  }
+
+  const updates = {};
+  let needsSync = false;
+
+  if (partialSettings.enabled !== undefined) {
+    updates.enabled = Boolean(partialSettings.enabled);
+  }
+
+  if (partialSettings.hideMode !== undefined) {
+    updates.hideMode = partialSettings.hideMode === 'dim' ? 'dim' : 'hide';
+  }
+
+  if (partialSettings.selectedPlaylistIds !== undefined) {
+    const normalizedSelected = Array.from(
+      new Set(
+        (Array.isArray(partialSettings.selectedPlaylistIds) ? partialSettings.selectedPlaylistIds : [])
+          .map(normalizePlaylistId)
+          .filter((id) => Boolean(id) && isValidPlaylistId(id)),
+      ),
+    );
+    updates.selectedPlaylistIds = normalizedSelected;
+
+    const current = await getSettings(['playlistVideos', 'availablePlaylists']);
+    const playlistVideos = current.playlistVideos || {};
+
+    // Recompute hidden index immediately from cached playlists
+    const { hiddenVideoIds, hiddenVideoMap } = buildHiddenIndex(
+      normalizedSelected,
+      playlistVideos,
+      current.availablePlaylists,
+    );
+    updates.hiddenVideoIds = hiddenVideoIds;
+    updates.hiddenVideoMap = hiddenVideoMap;
+
+    needsSync = normalizedSelected.some((id) => !Array.isArray(playlistVideos[id]));
+  }
+
+  if (partialSettings.availablePlaylists !== undefined) {
+    updates.availablePlaylists = filterValidPlaylists(partialSettings.availablePlaylists);
+  }
+
+  if (Object.keys(updates).length > 0) {
+    await setSettings(updates);
+  }
+
+  return { success: true, needsSync };
+}

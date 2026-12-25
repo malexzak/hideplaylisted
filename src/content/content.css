@@ -1,0 +1,89 @@
+/**
+ * YouTube Playlist Video Hider - Content Styles
+ */
+
+/* Hide mode: remove matching cards completely */
+.yph-hidden {
+  display: none !important;
+}
+
+/* Scoped homepage grid reflow: active ONLY while hide mode is actively hiding items */
+html.yph-hide-active ytd-browse[page-subtype="home"] ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer {
+  display: flex !important;
+  flex-wrap: wrap !important;
+}
+
+html.yph-hide-active ytd-browse[page-subtype="home"] ytd-rich-grid-row,
+html.yph-hide-active ytd-browse[page-subtype="home"] ytd-rich-grid-row > #contents {
+  display: contents !important;
+}
+
+html.yph-hide-active ytd-browse[page-subtype="home"] ytd-rich-section-renderer,
+html.yph-hide-active ytd-browse[page-subtype="home"] ytd-continuation-item-renderer,
+html.yph-hide-active ytd-browse[page-subtype="home"] ytd-ghost-grid-renderer {
+  width: 100% !important;
+}
+
+/* Dim mode: dim/blur card contents while keeping the overlay badge razor-sharp */
+.yph-dimmed {
+  position: relative !important;
+}
+
+.yph-dimmed > :not(.yph-badge) {
+  opacity: 0.3 !important;
+  filter: grayscale(65%) blur(1px) !important;
+  transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+.yph-dimmed:hover > :not(.yph-badge),
+.yph-dimmed:focus-within > :not(.yph-badge) {
+  opacity: 0.96 !important;
+  filter: none !important;
+}
+
+/* Glass pill badge on dimmed cards (never blurred by parent) */
+.yph-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  max-width: calc(100% - 16px);
+  z-index: 20;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(12, 12, 15, 0.88);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  color: #f4f4f6;
+  font-family: "YouTube Sans", Roboto, Arial, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+
+.yph-badge-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background-color: #ff2947;
+  box-shadow: 0 0 6px rgba(255, 41, 71, 0.7);
+}
+
+.yph-badge-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yph-dimmed > :not(.yph-badge) {
+    transition: none !important;
+  }
+}

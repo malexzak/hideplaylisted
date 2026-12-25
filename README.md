@@ -1,16 +1,17 @@
 # YouTube Playlist Hider
 
-A browser extension for Chrome, Firefox, and Chromium-based browsers that hides YouTube homepage video recommendations if they are already in your Watch Later list or selected custom playlists.
+A lightweight, zero-dependency browser extension for Chrome, Firefox, and Chromium-based browsers that hides or dims YouTube homepage video recommendations if they are already in your Watch Later list or selected custom playlists.
 
 ![Playlist Hider Popup](assets/screenshot.png)
 
 ## Features
 
-- **Automatic homepage filtering**: Hides or dims recommendation cards for videos present in your playlists exclusively on the YouTube home page, leaving channel pages, search results, and other feeds untouched.
-- **Custom playlist support**: Choose which of your saved playlists to filter by directly from the extension menu.
-- **Real-time & background sync**: Captures "Watch Later" additions instantly while browsing YouTube, with configurable periodic background sync.
-- **Flexible display options**: Toggle between hiding matching video cards completely or dimming them with an indicator badge.
-- **Zero setup**: Operates client-side using your active YouTube web session—no OAuth credentials or API keys needed.
+- **Homepage-only filtering**: Hides or dims matching video cards strictly on the YouTube home feed—channel pages, search results, and subscriptions are never altered.
+- **Custom playlist support**: Choose Watch Later and any of your saved playlists directly from the popup, with live video counts and instant search when you have more than 5 playlists.
+- **Instant & smart sync**: Detects Watch Later and playlist changes immediately while browsing YouTube, and quietly refreshes stale caches when you visit YouTube Home, return to the tab, or open the popup—no polling timer needed.
+- **Hide or Dim mode**: Remove matching cards completely (reflowing the grid cleanly with no blank gaps) or dim them with a crisp overlay pill showing which playlist matched.
+- **Live tab stats & clear status**: Displays how many videos are currently hidden/dimmed on the active YouTube Home tab, plus clear signed-out and error messaging.
+- **Zero setup**: Runs entirely client-side using your existing YouTube web session—no API keys, OAuth setup, or build step required.
 
 ## Installation
 
@@ -23,18 +24,29 @@ A browser extension for Chrome, Firefox, and Chromium-based browsers that hides 
 
 ### Firefox
 
-1. Open Firefox and go to `about:debugging#/runtime/this-firefox`.
+1. Open Firefox (112+) and go to `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on...**.
 3. Select `manifest.firefox.json` (or copy `manifest.firefox.json` to `manifest.json`).
 
-We are currently awaiting approval by the Mozilla Add-ons team to publish this extension on the Firefox Add-ons website.
-
 ## Usage
 
-1. Click the extension icon in your browser toolbar to open the settings popup.
+1. Click the extension icon in your browser toolbar to open the popup.
 2. Select the playlists you want to filter (Watch Later is enabled by default).
 3. Click **Sync Now** to fetch your playlist items immediately.
-4. Refresh or browse [YouTube](https://www.youtube.com/)—videos in your active playlists will be hidden or dimmed automatically as you scroll.
+4. Browse [YouTube](https://www.youtube.com/)—videos in your selected playlists will be hidden or dimmed automatically as you scroll.
+
+## Project Structure
+
+```text
+manifest.json           Chrome / Chromium MV3 manifest
+manifest.firefox.json   Firefox MV3 manifest
+icons/                  Vector source and rendered PNG icons (16/32/48/128)
+src/
+  shared/               Constants, playlist utilities, and storage wrappers
+  background/           YouTube parser, sync coordinator, and service worker entry
+  content/              Homepage card scanner, Watch Later watcher, and scoped CSS
+  popup/                Dark Studio popup UI and controller
+```
 
 ## License
 
